@@ -58,6 +58,17 @@ export async function fetchMe(): Promise<User> {
   return data.user;
 }
 
+export async function uploadProfileImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("profileImage", file);
+
+  const { data } = await api.post<{ profileImage: string }>(
+    "/auth/profile-image",
+    formData
+  );
+  return data.profileImage;
+}
+
 export async function logoutRequest(): Promise<void> {
   await api.post("/auth/logout");
 }

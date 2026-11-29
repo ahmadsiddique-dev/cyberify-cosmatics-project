@@ -1,7 +1,10 @@
 import { eq } from "drizzle-orm";
 import type { Request, Response } from "express";
+import { createHash, randomUUID } from "node:crypto";
+import sharp from "sharp";
 
 import { db } from "../lib/db.ts";
+import { getImageFromR2, uploadImageToR2 } from "../lib/S3.ts";
 import UserTable from "../schemas/user.schema.ts";
 import { loginSchema, signupSchema } from "../schemas/auth.schema.ts";
 
@@ -38,6 +41,7 @@ const publicUserColumns = {
     userName: UserTable.userName,
     fullName: UserTable.fullName,
     email: UserTable.email,
+    profileImage: UserTable.profileImage,
 };
 
 function validationError(res: Response, issues: { message: string }[]) {
@@ -160,6 +164,7 @@ export const LoginController = async (
                 userName: UserTable.userName,
                 fullName: UserTable.fullName,
                 email: UserTable.email,
+                profileImage: UserTable.profileImage,
                 password: UserTable.password,
             })
             .from(UserTable)
@@ -212,6 +217,7 @@ export const LoginController = async (
                 userName: user.userName,
                 fullName: user.fullName,
                 email: user.email,
+                profileImage: user.profileImage,
             },
             accessToken,
         });
@@ -278,6 +284,7 @@ export const RefreshController = async (
                 userName: user.userName,
                 fullName: user.fullName,
                 email: user.email,
+                profileImage: user.profileImage,
             },
         });
 
@@ -322,6 +329,121 @@ export const MeController = async (
 
         return res.status(500).json({
             message: "Internal server error",
+        });
+    }
+};
+
+export const UpdateProfileImageController = async (
+    req: Request,
+    res: Response
+) => {
+    const file = req.file;
+
+    if (!file) {
+        return res.status(400).json({
+            message: "Choose an image to upload",
+        });
+    }
+
+    const allowedMimeTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+        return res.status(400).json({
+            message: "Profile images must be JPEG, PNG, or WebP",
+        });
+    }
+
+    const metadata = await sharp(file.buffer, {
+        limitInputPixels: 40_000_000,
+    })
+        .metadata()
+        .catch(() => null);
+
+    if (!metadata) {
+        return res.status(400).json({
+            message: "The uploaded file is not a valid image",
+        });
+    }
+
+    if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format)) {
+        return res.status(400).json({
+            message: "Profile images must be JPEG, PNG, or WebP",
+        });
+    }
+
+    try {
+        const userId = req.user!.userId;
+        const normalizedImage = await sharp(file.buffer, {
+            limitInputPixels: 40_000_000,
+        })
+            .rotate()
+            .resize({
+                width: 512,
+                height: 512,
+                fit: "cover",
+                withoutEnlargement: true,
+            })
+            .jpeg({ quality: 85 })
+            .toBuffer();
+
+        const fileName = `${createHash("sha256")
+            .update(`${userId}:${randomUUID()}`)
+            .digest("hex")}.jpg`;
+        const { url } = await uploadImageToR2(
+            `profile-images/${fileName}`,
+            normalizedImage,
+            "image/jpeg",
+            `${req.protocol}://${req.get("host")}`
+        );
+
+        const [user] = await db
+            .update(UserTable)
+            .set({ profileImage: url })
+            .where(eq(UserTable.id, userId))
+            .returning({
+                profileImage: UserTable.profileImage,
+            });
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found",
+            });
+        }
+
+        return res.status(200).json({
+            profileImage: user.profileImage,
+        });
+    } catch (error) {
+        console.error("Profile image update error:", error);
+
+        return res.status(500).json({
+            message: "Could not update profile image",
+        });
+    }
+};
+
+export const GetProfileImageController = async (
+    req: Request,
+    res: Response
+) => {
+    const file = req.params.file;
+
+    if (typeof file !== "string" || !/^[a-f0-9]{64}\.jpg$/.test(file)) {
+        return res.status(400).json({
+            message: "Invalid image name",
+        });
+    }
+
+    try {
+        const image = await getImageFromR2(`profile-images/${file}`);
+        res.setHeader("Content-Type", image.contentType);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+
+        return res.send(image.body);
+    } catch {
+        return res.status(404).json({
+            message: "Image not found",
         });
     }
 };

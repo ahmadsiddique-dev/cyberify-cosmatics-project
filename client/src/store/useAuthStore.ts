@@ -6,6 +6,7 @@ export interface User {
   userName: string;
   fullName: string;
   email: string;
+  profileImage: string | null;
 }
 
 interface AuthState {
@@ -20,6 +21,7 @@ interface AuthState {
   /** True while we try to restore the session from the refresh cookie. */
   isInitializing: boolean;
   setAuth: (user: User, accessToken: string) => void;
+  setUser: (user: User) => void;
   setAccessToken: (token: string) => void;
   clearAuth: () => void;
   setInitializing: (value: boolean) => void;
@@ -34,6 +36,7 @@ export const useAuthStore = create<AuthState>()(
       isInitializing: true,
       setAuth: (user, accessToken) =>
         set({ user, accessToken, isAuthenticated: true }),
+      setUser: (user) => set({ user }),
       setAccessToken: (accessToken) => set({ accessToken }),
       clearAuth: () =>
         set({

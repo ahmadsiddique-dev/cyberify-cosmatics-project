@@ -8,6 +8,7 @@ import { XIcon, MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useLogout } from "@/hooks/use-logout";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export function MobileNav() {
 	const [open, setOpen] = React.useState(false);
@@ -84,12 +85,31 @@ export function MobileNav() {
 						<div className="mt-5 flex flex-col gap-2">
 							{isInitializing ? null : isAuthenticated && user ? (
 								<>
-									<div className="rounded-lg border p-3">
-										<p className="font-medium">{user.fullName}</p>
-										<p className="text-sm text-muted-foreground">{user.email}</p>
+									<div className="flex items-center gap-3 rounded-lg border p-3">
+										<Avatar>
+											{user.profileImage && (
+												<AvatarImage
+													key={user.profileImage}
+													src={user.profileImage}
+													alt={user.fullName}
+												/>
+											)}
+											<AvatarFallback>
+												{user.fullName
+													.trim()
+													.split(/\s+/)
+													.slice(0, 2)
+													.map((part) => part[0]?.toUpperCase() ?? "")
+													.join("")}
+											</AvatarFallback>
+										</Avatar>
+										<div className="min-w-0">
+											<p className="truncate font-medium">{user.fullName}</p>
+											<p className="truncate text-sm text-muted-foreground">{user.email}</p>
+										</div>
 									</div>
 									<Link
-										href="/dashboard"
+										href="/profile"
 										onClick={() => setOpen(false)}
 										className="rounded-lg border p-3 text-sm hover:bg-muted"
 									>

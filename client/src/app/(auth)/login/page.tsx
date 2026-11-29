@@ -46,7 +46,7 @@ export default function page({ className }: React.ComponentProps<"form">) {
 
       const next =
         new URLSearchParams(window.location.search).get("next") ||
-        "/dashboard";
+        "/profile";
       router.replace(next);
     } catch (err) {
       console.error("API call failed", err);

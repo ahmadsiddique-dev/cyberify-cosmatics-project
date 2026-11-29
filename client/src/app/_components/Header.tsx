@@ -18,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  ChevronDownIcon,
   MapPinIcon,
   LogOutIcon,
   MessageSquareTextIcon,
@@ -28,7 +27,7 @@ import {
   UserRoundIcon,
   Clock3Icon,
 } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -72,10 +71,8 @@ export function Header() {
         <div className="hidden items-center gap-2 md:flex">
           <Input type="text" placeholder="search" />
           <Popover>
-            <PopoverTrigger>
-              <Button>
-                <ScanSearch />
-              </Button>
+            <PopoverTrigger render={<Button />}>
+              <ScanSearch />
             </PopoverTrigger>
             <PopoverContent>
               <div>
@@ -88,7 +85,7 @@ export function Header() {
           </Button>
           {isInitializing ? null : isAuthenticated ? (
             user === null ? (
-              <Link href="/dashboard">
+              <Link href="/profile">
                 <Button variant="outline">My account</Button>
               </Link>
             ) : (
@@ -97,27 +94,35 @@ export function Header() {
                   <DropdownMenuTrigger
                     render={
                       <Button
-                        variant="outline"
-                        className="w-auto max-w-52 justify-start"
-                        aria-label={`Open ${user.fullName}'s account menu`}
+                        variant="ghost"
+                        size="icon-lg"
+                        className="rounded-full p-0"
+                        aria-label="Open account menu"
                       />
                     }
                   >
-                    <Avatar className="size-6">
+                    <Avatar className="size-8">
+                      {user.profileImage && (
+                        <AvatarImage
+                          key={user.profileImage}
+                          src={user.profileImage}
+                          alt={user.fullName}
+                        />
+                      )}
                       <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
                     </Avatar>
-                    <span className="truncate text-sm font-medium">
-                      {user.fullName}
-                    </span>
-                    <ChevronDownIcon
-                      className="ml-auto size-4 shrink-0 opacity-60"
-                      aria-hidden="true"
-                    />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent className="w-72" align="end" sideOffset={8}>
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className="flex items-center gap-3 px-2 py-3">
                         <Avatar>
+                          {user.profileImage && (
+                            <AvatarImage
+                              key={user.profileImage}
+                              src={user.profileImage}
+                              alt={user.fullName}
+                            />
+                          )}
                           <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
                         </Avatar>
                         <div className="flex min-w-0 flex-col">
@@ -132,23 +137,23 @@ export function Header() {
                     </DropdownMenuGroup>
                     <div className="my-1 border-t" />
                     <DropdownMenuGroup>
-                      <DropdownMenuItem onClick={() => router.push("/dashboard#profile")}>
+                      <DropdownMenuItem onClick={() => router.push("/profile")}>
                         <UserRoundIcon aria-hidden="true" />
-                        Account overview
+                        Profile
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => router.push("/dashboard#orders")}>
+                      <DropdownMenuItem onClick={() => router.push("/profile/orders")}>
                         <PackageIcon aria-hidden="true" />
                         Orders
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => router.push("/dashboard#addresses")}>
+                      <DropdownMenuItem onClick={() => router.push("/profile/addresses")}>
                         <MapPinIcon aria-hidden="true" />
                         Addresses
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => router.push("/dashboard#searches")}>
+                      <DropdownMenuItem onClick={() => router.push("/profile/searches")}>
                         <Clock3Icon aria-hidden="true" />
                         Search history
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => router.push("/dashboard#reviews")}>
+                      <DropdownMenuItem onClick={() => router.push("/profile/reviews")}>
                         <MessageSquareTextIcon aria-hidden="true" />
                         Reviews
                       </DropdownMenuItem>

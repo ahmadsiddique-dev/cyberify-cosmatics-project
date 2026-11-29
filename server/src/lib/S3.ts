@@ -34,7 +34,13 @@ function getClient(): S3Client {
 }
 
 function imageProxyPath(key: string): string {
-    return `/api/v1/product/images/${key.split("/").pop()}`;
+    const file = key.split("/").pop();
+
+    if (key.startsWith("profile-images/")) {
+        return `/api/v1/auth/profile-images/${file}`;
+    }
+
+    return `/api/v1/product/images/${file}`;
 }
 
 /**
@@ -46,6 +52,10 @@ function imageProxyPath(key: string): string {
  * 3. The raw S3 endpoint (usually not public; last-resort fallback)
  */
 export function getPublicUrl(key: string, requestBaseUrl?: string): string {
+    if (key.startsWith("profile-images/") && requestBaseUrl) {
+        return `${requestBaseUrl.replace(/\/+$/, "")}${imageProxyPath(key)}`;
+    }
+
     const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL?.replace(/\/+$/, "");
 
     if (publicBaseUrl) {

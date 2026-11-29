@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 
 const REFRESH_COOKIE = "refreshToken";
 
-const PROTECTED_PATHS = ["/dashboard"];
+const PROTECTED_PATHS = ["/profile"];
 const AUTH_PATHS = ["/login", "/signup"];
 
 function matches(pathname: string, paths: string[]) {
@@ -33,7 +33,7 @@ export function proxy(request: NextRequest) {
 
   if (matches(pathname, AUTH_PATHS) && hasSession) {
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname = "/profile";
     url.search = "";
     return NextResponse.redirect(url);
   }
@@ -42,5 +42,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard", "/dashboard/:path*", "/login", "/signup"],
+  matcher: ["/profile", "/profile/:path*", "/login", "/signup"],
 };

@@ -55,7 +55,7 @@ export default function page() {
       const result = await SignupRequest(payload);
 
       setAuth(result.user, result.accessToken);
-      router.replace("/dashboard");
+      router.replace("/profile");
     } catch (err) {
       console.error("API call failed", err);
     }
