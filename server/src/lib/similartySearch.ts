@@ -1,4 +1,14 @@
-import { and, asc, cosineDistance, isNotNull, notInArray } from "drizzle-orm";
+import {
+    and,
+    asc,
+    cosineDistance,
+    eq,
+    gte,
+    isNotNull,
+    lte,
+    notInArray,
+    sql,
+} from "drizzle-orm";
 
 import { db } from "./db.ts";
 import ProductTable from "../schemas/product.schema.ts";
@@ -14,6 +24,15 @@ export type ProductMatch = {
     similarity: number;
 };
 
+export type ProductSearchFilters = {
+    brand?: string;
+    tag?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    currency?: string;
+    inStock?: boolean;
+};
+
 /**
  * Returns the products whose descriptions are closest to the query embedding.
  *
@@ -26,10 +45,39 @@ export type ProductMatch = {
 export async function QueryProducts(
     embeddings: number[],
     limit = 5,
-    excludedProductIds: number[] = []
+    excludedProductIds: number[] = [],
+    filters: ProductSearchFilters = {}
 ): Promise<ProductMatch[]> {
     const distance = cosineDistance(ProductTable.embedding, embeddings);
     const conditions = [isNotNull(ProductTable.embedding)];
+
+    if (filters.brand) {
+        conditions.push(
+            sql`lower(${ProductTable.brand}) = lower(${filters.brand})`
+        );
+    }
+
+    if (filters.tag) {
+        conditions.push(
+            sql`${ProductTable.tags} @> ARRAY[${filters.tag}]::text[]`
+        );
+    }
+
+    if (filters.minPrice !== undefined) {
+        conditions.push(gte(ProductTable.price, filters.minPrice.toString()));
+    }
+
+    if (filters.maxPrice !== undefined) {
+        conditions.push(lte(ProductTable.price, filters.maxPrice.toString()));
+    }
+
+    if (filters.currency) {
+        conditions.push(eq(ProductTable.currency, filters.currency));
+    }
+
+    if (filters.inStock) {
+        conditions.push(eq(ProductTable.available, true));
+    }
 
     if (excludedProductIds.length > 0) {
         conditions.push(notInArray(ProductTable.id, excludedProductIds));

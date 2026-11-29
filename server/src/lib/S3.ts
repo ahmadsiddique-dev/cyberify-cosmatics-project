@@ -3,6 +3,7 @@ import {
     PutObjectCommand,
     S3Client,
 } from "@aws-sdk/client-s3";
+import { ServiceUnavailableError } from "./errors.ts";
 
 let cachedClient: S3Client | null = null;
 
@@ -10,7 +11,9 @@ function getBucket(): string {
     const bucket = process.env.R2_BUCKET?.trim();
 
     if (!bucket) {
-        throw new Error("R2_BUCKET is not configured");
+        throw new ServiceUnavailableError(
+            "R2 storage is not configured. Set R2_BUCKET in server/.env and restart the server."
+        );
     }
 
     return bucket;
@@ -26,7 +29,9 @@ function getClient(): S3Client {
     const secretAccessKey = process.env.SECRET_ACCESS_KEY;
 
     if (!endpoint || !accessKeyId || !secretAccessKey) {
-        throw new Error("R2 storage is not configured");
+        throw new ServiceUnavailableError(
+            "R2 storage is not configured. Set CF_ENDPOINT, ACCESS_KEY_ID, and SECRET_ACCESS_KEY in server/.env."
+        );
     }
 
     cachedClient = new S3Client({

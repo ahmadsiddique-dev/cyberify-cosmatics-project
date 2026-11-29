@@ -16,16 +16,21 @@ export type ImageAnalysis = z.infer<typeof OutputSchema>;
 
 const VISION_PROMPT = `You are helping a skincare shopper find products from a photo.
 
-Look at the skin/body area in the image and write ONE search-optimized paragraph
-of at most 60 words. Cover, in this order:
-1. body area (face, cheeks, forehead, nose, under-eyes, chest, back, hands, etc.)
-2. skin type (oily, dry, combination, normal, sensitive)
-3. visible concerns (acne, blackheads, redness, irritation, dark spots, dryness, texture, ...)
-4. the kind of active ingredients that would help (BHA, benzoyl peroxide, vitamin C, retinoids, ceramides, niacinamide, ...)
+For a usable image, write a direct, search-optimized summary of at most 60
+words using these two labels:
+"Visible concern: [body area and clearly observable skin concern]. Product
+direction: [the most relevant product type and 1-2 suitable ingredients,
+briefly explaining why they fit]."
 
-Do not diagnose or give medical advice. If the image is not a skin/body part, or
-is too blurry/dark to analyze, set imageUsable to false and put a short reason in
-summary.`;
+Focus on what the shopper may need, not on narrating the photo. Name the body
+area so recommendations distinguish face products from body lotions. Be specific
+and decisive when the visual evidence supports it; don't add filler or list many
+unrelated ingredients. Mention skin type only when it is visually apparent.
+
+Do not diagnose, claim a cause, promise a result, or give medical advice. Frame
+product suggestions as skincare options, not treatment. If the image is not a
+skin/body area or is too blurry/dark to assess, set imageUsable to false and put
+a short reason in summary.`;
 
 function getApiKey(): string {
     const apiKey = process.env.AI_GATEWAY_API_KEY;

@@ -36,6 +36,7 @@ const RECOMMENDATION_LIMIT = 4;
 const RECENT_SEARCH_LIMIT = 5;
 const SEARCH_PAGE_SIZE = 24;
 const MAX_SEARCH_LENGTH = 100;
+const MAX_IMAGE_SEARCH_INTENT_LENGTH = 300;
 
 const SearchProducts = async (req: Request, res: Response) => {
     const query = getQueryString(req, "q");
@@ -229,6 +230,30 @@ const GetProductBySlug = async (req: Request, res: Response) => {
 function getQueryString(req: Request, key: string): string {
     const value = req.query[key];
     return typeof value === "string" ? value.trim() : "";
+}
+
+function getBodyValue(req: Request, key: string): unknown {
+    const body: unknown = req.body;
+
+    if (typeof body !== "object" || body === null || !(key in body)) {
+        return undefined;
+    }
+
+    return (body as Record<string, unknown>)[key];
+}
+
+function getBodyString(req: Request, key: string): string {
+    const value = getBodyValue(req, key);
+
+    if (value === undefined) {
+        return "";
+    }
+
+    if (typeof value !== "string") {
+        throw new BadRequestError(`Invalid ${key} filter`);
+    }
+
+    return value.trim();
 }
 
 function parsePrice(value: unknown): number | null {
@@ -496,8 +521,50 @@ const DeleteAllSearchHistory = async (req: Request, res: Response) => {
     return res.status(200).json({ softDeleted: true });
 };
 
+function isProductFocusedImageSummary(
+    summary: string | null
+): summary is string {
+    return Boolean(
+        summary &&
+        /^Visible concern:/i.test(summary) &&
+        /Product direction:/i.test(summary)
+    );
+}
+
 const SearchProduct = async (req: Request, res: Response) => {
     const userId = getAuthenticatedUserId(req);
+    const intent = getBodyString(req, "intent");
+    const brand = getBodyString(req, "brand");
+    const tag = getBodyString(req, "tag");
+    const minPriceValue = getBodyValue(req, "minPrice");
+    const maxPriceValue = getBodyValue(req, "maxPrice");
+    const minPrice = minPriceValue === "" ? null : parsePrice(minPriceValue);
+    const maxPrice = maxPriceValue === "" ? null : parsePrice(maxPriceValue);
+
+    if (intent.length > MAX_IMAGE_SEARCH_INTENT_LENGTH) {
+        throw new BadRequestError(
+            `Shopping preferences must be ${MAX_IMAGE_SEARCH_INTENT_LENGTH} characters or fewer`
+        );
+    }
+
+    if (brand.length > 100 || tag.length > 100) {
+        throw new BadRequestError("Invalid product filter");
+    }
+
+    if (
+        (minPriceValue !== undefined &&
+            minPriceValue !== "" &&
+            minPrice === null) ||
+        (maxPriceValue !== undefined &&
+            maxPriceValue !== "" &&
+            maxPrice === null)
+    ) {
+        throw new BadRequestError("Price filters must be valid numbers");
+    }
+
+    if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+        throw new BadRequestError("Minimum price cannot exceed maximum price");
+    }
 
     if (!req.file) {
         throw new BadRequestError("A 'searchImage' image file is required");
@@ -518,22 +585,9 @@ const SearchProduct = async (req: Request, res: Response) => {
         .createHash("sha256")
         .update(optimized)
         .digest("hex");
-    const imageKey = `searches/${imageHash}.jpg`;
-    const host = req.get("host") ?? `localhost:${process.env.PORT ?? 4000}`;
-    const requestBaseUrl = `${req.protocol}://${host}`;
-
-    // R2 upload and vision analysis are independent, so run them together.
-    const uploadPromise = uploadImageToR2(
-        imageKey,
-        optimized,
-        "image/jpeg",
-        requestBaseUrl
-    );
-    // Avoid an unhandled rejection if the analysis below fails first.
-    void uploadPromise.catch(() => undefined);
 
     // Re-using the description for a previously uploaded image skips the
-    // slow vision call (~3-6s); embedding + vector search still run fresh.
+    // slow vision call (~3-6s); preferences are embedded afresh per search.
     const [cached] = await db
         .select({ summary: SearchTable.summary })
         .from(SearchTable)
@@ -546,30 +600,66 @@ const SearchProduct = async (req: Request, res: Response) => {
         .orderBy(desc(SearchTable.createdAt))
         .limit(1);
 
+    const cachedSummary = cached?.summary ?? null;
     let analysis: ImageAnalysis;
 
-    if (cached?.summary) {
-        analysis = { imageUsable: true, summary: cached.summary };
+    if (isProductFocusedImageSummary(cachedSummary)) {
+        analysis = { imageUsable: true, summary: cachedSummary };
     } else {
         analysis = await analyzeImage(optimized);
     }
 
-    // Embedding only depends on the analysis, so overlap it with the upload.
-    const [upload, embedding] = await Promise.all([
-        uploadPromise,
-        analysis.imageUsable
-            ? embedText(analysis.summary)
-            : Promise.resolve(null),
-    ]);
-
-    if (!analysis.imageUsable || !embedding) {
+    if (!analysis.imageUsable) {
         throw new UnprocessableEntityError(
-            "We couldn't analyze that image. Please upload a clear, well-lit photo of the skin area.",
-            { extra: { imageUrl: upload.url } }
+            "We couldn't analyze that image. Please upload a clear, well-lit photo of the skin area."
         );
     }
 
-    const products = await QueryProducts(embedding, MAX_RESULTS);
+    if (cachedSummary && !isProductFocusedImageSummary(cachedSummary)) {
+        await db
+            .update(SearchTable)
+            .set({ summary: analysis.summary })
+            .where(
+                and(
+                    eq(SearchTable.userId, userId),
+                    eq(SearchTable.imageHash, imageHash)
+                )
+            );
+    }
+
+    const searchText = [
+        analysis.summary,
+        intent && `Shopping preferences: ${intent}`,
+        tag && `Product type: ${tag}`,
+        brand && `Preferred brand: ${brand}`,
+    ]
+        .filter(Boolean)
+        .join("\n");
+    const embedding = await embedText(searchText);
+
+    if (!embedding) {
+        throw new UnprocessableEntityError(
+            "We couldn't match products to that image. Please try again."
+        );
+    }
+
+    const imageKey = `searches/${imageHash}.jpg`;
+    const host = req.get("host") ?? `localhost:${process.env.PORT ?? 4000}`;
+    const requestBaseUrl = `${req.protocol}://${host}`;
+    const filters = {
+        brand: brand || undefined,
+        tag: tag || undefined,
+        minPrice: minPrice ?? undefined,
+        maxPrice: maxPrice ?? undefined,
+        currency: minPrice !== null || maxPrice !== null ? "PKR" : undefined,
+        inStock: true,
+    };
+
+    // Upload and vector search can run together once the image is accepted.
+    const [upload, products] = await Promise.all([
+        uploadImageToR2(imageKey, optimized, "image/jpeg", requestBaseUrl),
+        QueryProducts(embedding, MAX_RESULTS, [], filters),
+    ]);
 
     const [search] = await db
         .insert(SearchTable)
