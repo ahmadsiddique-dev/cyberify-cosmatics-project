@@ -72,15 +72,42 @@ export function Header() {
           <DesktopNav />
         </div>
         <div className="hidden items-center gap-2 md:flex">
-          <form className="flex items-center gap-1" role="search" onSubmit={handleSearch}>
-            <Input
-              className="w-40 lg:w-48"
-              type="search"
-              placeholder="Search products"
-              aria-label="Search products"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-            />
+          <form
+            className="flex items-center gap-1"
+            role="search"
+            onSubmit={handleSearch}
+          >
+            <div className="relative w-40 lg:w-48">
+              <Input
+                className="w-full pr-9"
+                type="search"
+                placeholder="Search products"
+                aria-label="Search products"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+              <Popover open={imageSearchOpen} onOpenChange={setImageSearchOpen}>
+                <PopoverTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      className="absolute right-1 top-1/2 -translate-y-1/2"
+                      aria-label="Search with an image"
+                    />
+                  }
+                >
+                  <ScanSearch className="size-4" />
+                </PopoverTrigger>
+                <PopoverContent
+                  className="w-[min(94vw,540px)] p-0"
+                  align="end"
+                  sideOffset={8}
+                >
+                  <ImageSearch active={imageSearchOpen} />
+                </PopoverContent>
+              </Popover>
+            </div>
             <Button
               type="submit"
               variant="ghost"
@@ -90,14 +117,6 @@ export function Header() {
               <Search />
             </Button>
           </form>
-          <Popover open={imageSearchOpen} onOpenChange={setImageSearchOpen}>
-            <PopoverTrigger render={<Button />}>
-              <ScanSearch />
-            </PopoverTrigger>
-            <PopoverContent className="w-[min(94vw,540px)] p-0" align="end" sideOffset={8}>
-              <ImageSearch active={imageSearchOpen} />
-            </PopoverContent>
-          </Popover>
           {isInitializing ? null : isAuthenticated ? (
             user === null ? (
               <Link href="/profile">

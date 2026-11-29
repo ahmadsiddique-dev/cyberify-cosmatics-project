@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import type { z } from "zod";
 
+import { BadGatewayError } from "./errors.ts";
 import OutputSchema, { OutputJsonSchema } from "./structureOutput.ts";
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1";
@@ -78,9 +79,17 @@ async function postJson(
         }
     }
 
-    throw lastError instanceof Error
-        ? lastError
-        : new Error("AI gateway request failed");
+    if (
+        lastError instanceof Error &&
+        (lastError.name === "TimeoutError" || lastError.name === "AbortError")
+    ) {
+        throw lastError;
+    }
+
+    throw new BadGatewayError(
+        "The AI service is unavailable. Please try again.",
+        { code: "AI_GATEWAY_ERROR", cause: lastError }
+    );
 }
 
 function parseJsonContent(content: string): unknown {
@@ -128,10 +137,32 @@ export async function analyzeImage(image: Buffer): Promise<ImageAnalysis> {
     const content = data?.choices?.[0]?.message?.content;
 
     if (typeof content !== "string" || !content.trim()) {
-        throw new Error("Vision model returned an empty response");
+        throw new BadGatewayError("The AI service returned an empty response", {
+            code: "AI_EMPTY_RESPONSE",
+        });
     }
 
-    return OutputSchema.parse(parseJsonContent(content));
+    let json: unknown;
+
+    try {
+        json = parseJsonContent(content);
+    } catch (error) {
+        throw new BadGatewayError(
+            "The AI service returned an invalid response",
+            { code: "AI_INVALID_RESPONSE", cause: error }
+        );
+    }
+
+    const parsed = OutputSchema.safeParse(json);
+
+    if (!parsed.success) {
+        throw new BadGatewayError(
+            "The AI service returned an invalid response",
+            { code: "AI_INVALID_RESPONSE", cause: parsed.error }
+        );
+    }
+
+    return parsed.data;
 }
 
 /**
@@ -151,8 +182,9 @@ export async function embedText(text: string): Promise<number[]> {
         !Array.isArray(embedding) ||
         embedding.length !== EMBEDDING_DIMENSIONS
     ) {
-        throw new Error(
-            `Unexpected embedding response (expected ${EMBEDDING_DIMENSIONS} dimensions)`
+        throw new BadGatewayError(
+            "The AI service returned an unexpected embedding",
+            { code: "AI_INVALID_EMBEDDING" }
         );
     }
 

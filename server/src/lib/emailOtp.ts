@@ -10,6 +10,7 @@ import { render } from "@react-email/render";
 import { Resend } from "resend";
 
 import { db } from "./db.ts";
+import { TooManyRequestsError } from "./errors.ts";
 import { OtpEmail } from "../emails/otpEmail.ts";
 import { EmailOtpTable } from "../schemas/emailOtp.schema.ts";
 
@@ -22,12 +23,16 @@ export const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_WINDOW_MS = 60 * 60 * 1000;
 const OTP_MAX_SENDS_PER_HOUR = 3;
 
-export class OtpRateLimitError extends Error {
-    public readonly retryAfterSeconds: number;
-
+/**
+ * Extends the shared 429 error so the central error handler sets `Retry-After`
+ * and returns `retryAfterSeconds` without controller-specific handling.
+ */
+export class OtpRateLimitError extends TooManyRequestsError {
     constructor(retryAfterSeconds: number) {
-        super("Please wait before requesting another verification code.");
-        this.retryAfterSeconds = retryAfterSeconds;
+        super(
+            "Please wait before requesting another verification code.",
+            retryAfterSeconds
+        );
         this.name = "OtpRateLimitError";
     }
 }
@@ -63,8 +68,7 @@ export function verifyOtpCode(
     const expected = Buffer.from(expectedHash, "hex");
 
     return (
-        actual.length === expected.length &&
-        timingSafeEqual(actual, expected)
+        actual.length === expected.length && timingSafeEqual(actual, expected)
     );
 }
 
