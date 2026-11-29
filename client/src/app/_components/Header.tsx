@@ -19,12 +19,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   ChevronDownIcon,
-  ImageIcon,
+  MapPinIcon,
   LogOutIcon,
+  MessageSquareTextIcon,
+  PackageIcon,
   ScanSearch,
   Search,
+  UserRoundIcon,
+  Clock3Icon,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -32,6 +36,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import ImageSearch from "./ImageSearch";
+import { useRouter } from "next/navigation";
 
 export function Header() {
   const scrolled = useScroll(10);
@@ -39,6 +44,7 @@ export function Header() {
   const isInitializing = useAuthStore((state) => state.isInitializing);
   const user = useAuthStore((state) => state.user);
   const logout = useLogout();
+  const router = useRouter();
 
   return (
     <header
@@ -82,9 +88,82 @@ export function Header() {
           </Button>
           {isInitializing ? null : isAuthenticated ? (
             user === null ? (
-              <div>User not found</div>
+              <Link href="/dashboard">
+                <Button variant="outline">My account</Button>
+              </Link>
             ) : (
-              <Pattern user={user} />
+              <div className="flex items-center justify-center">
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        className="w-auto max-w-52 justify-start"
+                        aria-label={`Open ${user.fullName}'s account menu`}
+                      />
+                    }
+                  >
+                    <Avatar className="size-6">
+                      <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
+                    </Avatar>
+                    <span className="truncate text-sm font-medium">
+                      {user.fullName}
+                    </span>
+                    <ChevronDownIcon
+                      className="ml-auto size-4 shrink-0 opacity-60"
+                      aria-hidden="true"
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-72" align="end" sideOffset={8}>
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="flex items-center gap-3 px-2 py-3">
+                        <Avatar>
+                          <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate text-sm font-medium text-foreground">
+                            {user.fullName}
+                          </span>
+                          <span className="truncate text-xs font-normal text-muted-foreground">
+                            {user.email}
+                          </span>
+                        </div>
+                      </DropdownMenuLabel>
+                    </DropdownMenuGroup>
+                    <div className="my-1 border-t" />
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem onClick={() => router.push("/dashboard#profile")}>
+                        <UserRoundIcon aria-hidden="true" />
+                        Account overview
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => router.push("/dashboard#orders")}>
+                        <PackageIcon aria-hidden="true" />
+                        Orders
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => router.push("/dashboard#addresses")}>
+                        <MapPinIcon aria-hidden="true" />
+                        Addresses
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => router.push("/dashboard#searches")}>
+                        <Clock3Icon aria-hidden="true" />
+                        Search history
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => router.push("/dashboard#reviews")}>
+                        <MessageSquareTextIcon aria-hidden="true" />
+                        Reviews
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <div className="my-1 border-t" />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => void logout()}
+                    >
+                      <LogOutIcon aria-hidden="true" />
+                      Sign out
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             )
           ) : (
             <>
@@ -103,62 +182,11 @@ export function Header() {
   );
 }
 
-function Pattern({
-  user,
-}: {
-  user: { id: number; userName: string; fullName: string; email: string };
-}) {
-  console.log("Username: ", user.userName);
-  return (
-    <div className="flex items-center justify-center">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button variant="outline" className="w-52" />}
-        >
-          <div className="gap-1.5 flex items-center">
-            <Avatar className="size-5">
-              <AvatarImage
-                src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=96&h=96&dpr=2&q=80"
-                alt="Alex Johnson"
-              />
-              <AvatarFallback>AJ</AvatarFallback>
-            </Avatar>
-            <span className="text-sm font-medium">
-              {user.userName.length > 10 ? user.userName : "##########"}
-            </span>
-          </div>
-          <ChevronDownIcon
-            className="ml-auto size-4 opacity-60"
-            aria-hidden="true"
-          />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56" align="end" sideOffset={8}>
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className="flex items-center gap-2 py-2">
-              <Avatar className="size-8">
-                <AvatarImage
-                  src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=96&h=96&dpr=2&q=80"
-                  alt="Alex Johnson"
-                />
-                <AvatarFallback>AJ</AvatarFallback>
-              </Avatar>
-              <div className="flex flex-col">
-                <span className="text-foreground text-sm font-medium">
-                  {user.fullName}
-                </span>
-                <span className="text-muted-foreground text-xs font-normal">
-                  {user.email}
-                </span>
-              </div>
-            </DropdownMenuLabel>
-
-            <DropdownMenuItem variant="destructive">
-              <LogOutIcon aria-hidden="true" />
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
 }

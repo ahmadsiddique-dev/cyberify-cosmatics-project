@@ -5,9 +5,16 @@ import { Portal, PortalBackdrop } from "@/components/ui/portal";
 import { companyLinks, companyLinks2, productLinks } from "./nav-links";
 import { LinkItem } from "./sheard";
 import { XIcon, MenuIcon } from "lucide-react";
+import Link from "next/link";
+import { useAuthStore } from "@/store/useAuthStore";
+import { useLogout } from "@/hooks/use-logout";
 
 export function MobileNav() {
 	const [open, setOpen] = React.useState(false);
+	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+	const isInitializing = useAuthStore((state) => state.isInitializing);
+	const user = useAuthStore((state) => state.user);
+	const logout = useLogout();
 
 	return (
 		<div className="md:hidden">
@@ -75,10 +82,39 @@ export function MobileNav() {
 							))}
 						</div>
 						<div className="mt-5 flex flex-col gap-2">
-							<Button className="w-full" variant="outline">
-								Sign In
-							</Button>
-							<Button className="w-full">Get Started</Button>
+							{isInitializing ? null : isAuthenticated && user ? (
+								<>
+									<div className="rounded-lg border p-3">
+										<p className="font-medium">{user.fullName}</p>
+										<p className="text-sm text-muted-foreground">{user.email}</p>
+									</div>
+									<Link
+										href="/dashboard"
+										onClick={() => setOpen(false)}
+										className="rounded-lg border p-3 text-sm hover:bg-muted"
+									>
+										My account, orders & saved details
+									</Link>
+									<Button
+										className="w-full"
+										variant="outline"
+										onClick={() => void logout()}
+									>
+										Sign out
+									</Button>
+								</>
+							) : (
+								<>
+									<Link href="/login" onClick={() => setOpen(false)}>
+										<Button className="w-full" variant="outline">
+											Sign in
+										</Button>
+									</Link>
+									<Link href="/signup" onClick={() => setOpen(false)}>
+										<Button className="w-full">Get started</Button>
+									</Link>
+								</>
+							)}
 						</div>
 					</div>
 				</Portal>
