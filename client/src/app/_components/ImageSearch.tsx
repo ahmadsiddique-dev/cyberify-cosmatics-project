@@ -206,6 +206,18 @@ export default function ImageSearch() {
         )}
       </div>
 
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const selected = event.target.files?.[0];
+          if (selected) void submitFile(selected);
+          event.currentTarget.value = "";
+        }}
+      />
+
       {phase === "success" ? (
         <div className="overflow-hidden rounded-2xl border bg-card">
           <div className="grid grid-cols-[132px_minmax(0,1fr)]">
@@ -292,13 +304,24 @@ export default function ImageSearch() {
             </div>
           )}
 
-          <Link
-            href="/profile/searches"
-            className="flex h-9 items-center justify-center gap-1 border-t text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-          >
-            View search history
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          <div className="flex flex-col-reverse items-stretch justify-between gap-2 border-t p-2.5 sm:flex-row sm:items-center">
+            <Link
+              href="/profile/searches"
+              className="flex min-h-8 items-center justify-center gap-1 px-2 text-xs font-medium text-muted-foreground hover:text-foreground sm:justify-start"
+            >
+              View search history
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => inputRef.current?.click()}
+              className="w-full sm:w-auto"
+            >
+              <ImagePlus className="size-3.5" aria-hidden="true" />
+              Search another photo
+            </Button>
+          </div>
         </div>
       ) : (
         <div
@@ -396,17 +419,6 @@ export default function ImageSearch() {
             </div>
           )}
 
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(event) => {
-              const selected = event.target.files?.[0];
-              if (selected) void submitFile(selected);
-              event.currentTarget.value = "";
-            }}
-          />
         </div>
       )}
 

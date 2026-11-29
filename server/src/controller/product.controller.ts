@@ -290,7 +290,12 @@ const GetProductRecommendations = async (req: Request, res: Response) => {
         const searches = await db
             .select({ resultIds: SearchTable.resultIds })
             .from(SearchTable)
-            .where(eq(SearchTable.userId, userId))
+            .where(
+                and(
+                    eq(SearchTable.userId, userId),
+                    eq(SearchTable.isDeleted, false)
+                )
+            )
             .orderBy(desc(SearchTable.createdAt))
             .limit(RECENT_SEARCH_LIMIT);
 
@@ -439,7 +444,12 @@ const GetSearchHistory = async (req: Request, res: Response) => {
                 createdAt: SearchTable.createdAt,
             })
             .from(SearchTable)
-            .where(eq(SearchTable.userId, userId))
+            .where(
+                and(
+                    eq(SearchTable.userId, userId),
+                    eq(SearchTable.isDeleted, false)
+                )
+            )
             .orderBy(desc(SearchTable.createdAt))
             .limit(20);
 
@@ -497,6 +507,78 @@ const GetSearchHistory = async (req: Request, res: Response) => {
 
         return res.status(500).json({
             message: "Something went wrong while loading search history.",
+        });
+    }
+};
+
+const DeleteSearchHistoryItem = async (req: Request, res: Response) => {
+    const userId = getUserId(req);
+    const searchId = Number(req.params.id);
+
+    if (!userId) {
+        return res.status(401).json({ message: "Authentication required" });
+    }
+
+    if (!Number.isSafeInteger(searchId) || searchId <= 0) {
+        return res.status(400).json({ message: "Invalid search ID" });
+    }
+
+    try {
+        const [search] = await db
+            .update(SearchTable)
+            .set({ isDeleted: true })
+            .where(
+                and(
+                    eq(SearchTable.id, searchId),
+                    eq(SearchTable.userId, userId)
+                )
+            )
+            .returning({ id: SearchTable.id });
+
+        if (!search) {
+            return res.status(404).json({ message: "Search not found" });
+        }
+
+        return res.status(200).json({ softDeleted: true });
+    } catch (error) {
+        console.error(
+            "Deleting image search history item failed:",
+            error instanceof Error ? error.message : error
+        );
+
+        return res.status(500).json({
+            message: "Something went wrong while deleting this search.",
+        });
+    }
+};
+
+const DeleteAllSearchHistory = async (req: Request, res: Response) => {
+    const userId = getUserId(req);
+
+    if (!userId) {
+        return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+        await db
+            .update(SearchTable)
+            .set({ isDeleted: true })
+            .where(
+                and(
+                    eq(SearchTable.userId, userId),
+                    eq(SearchTable.isDeleted, false)
+                )
+            );
+
+        return res.status(200).json({ softDeleted: true });
+    } catch (error) {
+        console.error(
+            "Deleting image search history failed:",
+            error instanceof Error ? error.message : error
+        );
+
+        return res.status(500).json({
+            message: "Something went wrong while deleting search history.",
         });
     }
 };
@@ -619,6 +701,8 @@ const SearchProduct = async (req: Request, res: Response) => {
 };
 
 export {
+    DeleteAllSearchHistory,
+    DeleteSearchHistoryItem,
     GetProductBySlug,
     GetProductRecommendations,
     GetSearchHistory,

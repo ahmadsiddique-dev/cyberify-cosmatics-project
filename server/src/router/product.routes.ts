@@ -3,6 +3,8 @@ import multer from "multer";
 import type { NextFunction, Request, Response } from "express";
 
 import {
+    DeleteAllSearchHistory,
+    DeleteSearchHistoryItem,
     GetProductBySlug,
     GetProductRecommendations,
     GetSearchHistory,
@@ -18,6 +20,8 @@ const router = Router();
 router.get("/item/:slug", GetProductBySlug);
 router.get("/search", SearchProducts);
 router.get("/searches", RequireAuth, GetSearchHistory);
+router.delete("/searches", RequireAuth, DeleteAllSearchHistory);
+router.delete("/searches/:id", RequireAuth, DeleteSearchHistoryItem);
 router.get("/recommendations", RequireAuth, GetProductRecommendations);
 
 router.post(

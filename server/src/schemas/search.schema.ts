@@ -1,4 +1,5 @@
 import {
+    boolean,
     integer,
     jsonb,
     pgTable,
@@ -19,6 +20,7 @@ export const SearchTable = pgTable("searches", {
     imageHash: varchar("imageHash", { length: 64 }),
     summary: text("summary"),
     resultIds: jsonb("resultIds").$type<number[]>(),
+    isDeleted: boolean("isDeleted").default(false).notNull(),
     createdAt: timestamp().defaultNow().notNull(),
     updatedAt: timestamp()
         .defaultNow()

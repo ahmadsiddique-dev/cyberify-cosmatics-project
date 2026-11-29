@@ -25,7 +25,7 @@ flowchart TD
     I --> J
     F --> K[Get public image URL]
     J --> L[Compare embedding with product embeddings]
-    L --> M[Return five nearest cosine matches]
+    L --> M[Return three nearest cosine matches]
     K --> N[Save search image, summary, and result IDs]
     M --> N
     N --> O[Return searchId, imageUrl, summary, and products]
@@ -42,9 +42,23 @@ The route does not compare pixels directly. Instead:
    embedding model used for product descriptions.
 4. PostgreSQL compares the summary embedding against stored product embeddings
    using cosine distance.
-5. The five closest products are returned, ordered by ascending distance.
+5. The three closest products are returned, ordered by ascending distance.
 
 The similarity value is calculated as `1 - cosine distance`.
+
+## Search history
+
+These authenticated endpoints manage the current user's saved searches:
+
+```text
+GET    /product/searches
+DELETE /product/searches/:id
+DELETE /product/searches
+```
+
+Delete operations are soft deletes: they set `isDeleted` to `true` and retain
+the search record. Deleted searches no longer appear in history or contribute
+to personalized product recommendations.
 
 ## Example request
 
@@ -101,7 +115,5 @@ and search-history storage are implemented in:
 - `server/src/lib/createImageBuffer.ts`
 - `server/src/schemas/search.schema.ts`
 
-The frontend file `client/src/app/_components/ImageSearch.tsx` is currently a
-placeholder and does not yet upload a file to this route. A complete UI
-integration should send a `FormData` object to
-`POST /product/skincare`, then display `summary` and `products`.
+The frontend file `client/src/app/_components/ImageSearch.tsx` uploads images,
+displays up to three matches, and provides access to saved search history.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Clock3Icon,
+  LogOutIcon,
   MapPinIcon,
   MessageSquareTextIcon,
   PackageIcon,
@@ -47,35 +48,42 @@ export function ProfileShell({ children }: { children: React.ReactNode }) {
               : `View your ${activeSection.label.toLowerCase()}.`}
           </p>
         </div>
-        <Button variant="destructive" onClick={() => void logout()}>
-          Sign out
-        </Button>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav
-          aria-label="Account sections"
-          className="flex gap-2 overflow-x-auto pb-2 lg:sticky lg:top-20 lg:h-fit lg:flex-col lg:overflow-visible"
-        >
-          {sections.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
+        <div className="flex flex-col gap-3 lg:sticky lg:top-20 lg:h-fit">
+          <nav
+            aria-label="Account sections"
+            className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible"
+          >
+            {sections.map(({ href, label, icon: Icon }) => {
+              const active = pathname === href;
 
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:border-transparent",
-                  active && "bg-muted text-foreground lg:border-border"
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:border-transparent",
+                    active && "bg-muted text-foreground lg:border-border"
+                  )}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
+          <Button
+            variant="destructive"
+            className="mt-1 w-full justify-start"
+            onClick={() => void logout()}
+          >
+            <LogOutIcon className="size-4" aria-hidden="true" />
+            Sign out
+          </Button>
+        </div>
 
         <div className="min-w-0">{children}</div>
       </div>

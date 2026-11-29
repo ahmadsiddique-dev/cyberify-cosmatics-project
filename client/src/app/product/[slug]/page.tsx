@@ -201,9 +201,7 @@ function ProductDetailsView({ slug }: { slug: string }) {
 
             <div>
               <h2 className="text-base font-semibold">Product details</h2>
-              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">
-                {product.description || "No product description is available."}
-              </p>
+              <ProductDescription description={product.description} />
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -265,4 +263,188 @@ function ProductDetailsSkeleton() {
       </div>
     </section>
   );
+}
+
+type DescriptionSectionKind =
+  | "overview"
+  | "benefits"
+  | "usage"
+  | "ingredients"
+  | "notes";
+
+type DescriptionSection = {
+  kind: DescriptionSectionKind;
+  content: string[];
+};
+
+const DESCRIPTION_HEADINGS: Record<string, DescriptionSectionKind> = {
+  brief: "overview",
+  description: "overview",
+  "product description": "overview",
+  "product intro": "overview",
+  "product overview": "overview",
+  overview: "overview",
+  "what it is": "overview",
+  benefits: "benefits",
+  benefit: "benefits",
+  "key benefits": "benefits",
+  "product benefits": "benefits",
+  "product features": "benefits",
+  "benefits you ll love": "benefits",
+  "how to use": "usage",
+  usage: "usage",
+  use: "usage",
+  directions: "usage",
+  steps: "usage",
+  ingredients: "ingredients",
+  "key ingredients": "ingredients",
+  "active ingredients": "ingredients",
+  "full ingredients": "ingredients",
+  "full ingredients highlights": "ingredients",
+  "what s inside": "ingredients",
+  note: "notes",
+  notes: "notes",
+  caution: "notes",
+  cautions: "notes",
+  warning: "notes",
+  warnings: "notes",
+  "safety information": "notes",
+};
+
+const DESCRIPTION_SECTION_TITLES: Record<DescriptionSectionKind, string> = {
+  overview: "Overview",
+  benefits: "Benefits",
+  usage: "How to use",
+  ingredients: "Ingredients",
+  notes: "Important notes",
+};
+
+function ProductDescription({ description }: { description: string }) {
+  const sections = parseProductDescription(description);
+
+  if (sections.length === 0) {
+    return (
+      <p className="mt-3 text-sm leading-7 text-muted-foreground">
+        No product description is available.
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-4 space-y-5">
+      {sections.map((section, index) => {
+        const title = DESCRIPTION_SECTION_TITLES[section.kind];
+
+        if (section.kind === "benefits") {
+          return (
+            <section key={`${section.kind}-${index}`}>
+              <h3 className="text-sm font-semibold">{title}</h3>
+              <ul className="mt-2 space-y-2">
+                {section.content.map((item, itemIndex) => (
+                  <li
+                    key={`${itemIndex}-${item}`}
+                    className="flex items-start gap-2.5 text-sm leading-6 text-muted-foreground"
+                  >
+                    <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary/70" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        }
+
+        if (section.kind === "usage") {
+          return (
+            <section key={`${section.kind}-${index}`}>
+              <h3 className="text-sm font-semibold">{title}</h3>
+              <ol className="mt-2 space-y-2 pl-5 text-sm leading-6 text-muted-foreground marker:font-medium marker:text-foreground">
+                {section.content.map((step, stepIndex) => (
+                  <li key={`${stepIndex}-${step}`}>{step}</li>
+                ))}
+              </ol>
+            </section>
+          );
+        }
+
+        if (section.kind === "notes") {
+          return (
+            <section
+              key={`${section.kind}-${index}`}
+              className="rounded-lg border-s-2 border-border bg-muted/40 px-4 py-3"
+            >
+              <h3 className="text-sm font-semibold">{title}</h3>
+              <ul className="mt-2 space-y-1.5 text-sm leading-6 text-muted-foreground">
+                {section.content.map((note, noteIndex) => (
+                  <li key={`${noteIndex}-${note}`}>{note}</li>
+                ))}
+              </ul>
+            </section>
+          );
+        }
+
+        return (
+          <section key={`${section.kind}-${index}`}>
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-muted-foreground">
+              {section.content.join("\n")}
+            </p>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function parseProductDescription(description: string): DescriptionSection[] {
+  const sections: DescriptionSection[] = [];
+  let currentSection: DescriptionSection | undefined;
+
+  for (const rawLine of description.split(/\r?\n/)) {
+    const line = rawLine.trim();
+
+    if (!line) {
+      continue;
+    }
+
+    const headingMatch = line.match(/^([^:]{1,48}):\s*(.*)$/);
+    const candidate = (headingMatch?.[1] ?? line)
+      .replace(/^[^\p{L}\p{N}]+\s*/u, "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+    const kind =
+      DESCRIPTION_HEADINGS[candidate] ??
+      (candidate.includes("ingredient")
+        ? "ingredients"
+        : candidate.includes("benefit") ||
+            candidate.includes("feature") ||
+            candidate.startsWith("why ") ||
+            candidate.startsWith("what makes")
+          ? "benefits"
+          : null);
+
+    if (kind) {
+      currentSection = { kind, content: [] };
+      sections.push(currentSection);
+
+      const inlineContent = headingMatch?.[2].trim();
+      if (inlineContent) {
+        currentSection.content.push(
+          inlineContent.replace(/^(?:[•*-]|\d+[.)])\s*/, "")
+        );
+      }
+      continue;
+    }
+
+    const content = line.replace(/^(?:[•*-]|\d+[.)])\s*/, "");
+    if (!currentSection) {
+      currentSection = { kind: "overview", content: [] };
+      sections.push(currentSection);
+    }
+    currentSection.content.push(content);
+  }
+
+  return sections.filter((section) => section.content.length > 0);
 }
