@@ -38,7 +38,7 @@ export function DesktopNav() {
 				</NavigationMenuItem>
 				<NavigationMenuItem>
 					<NavigationMenuTrigger className="bg-transparent">
-						Company
+						Brands
 					</NavigationMenuTrigger>
 					<NavigationMenuContent className="bg-muted/50 p-1 pr-1.5 pb-1.5 dark:bg-background">
 						<div className="grid w-lg grid-cols-2 gap-2">
@@ -61,9 +61,11 @@ export function DesktopNav() {
 						</div>
 					</NavigationMenuContent>
 				</NavigationMenuItem>
-				<NavigationMenuLink className="rounded-md p-2 px-4 hover:bg-accent" href="#">
-					
-						Pricing
+				<NavigationMenuLink
+					className="rounded-md p-2 px-4 hover:bg-accent"
+					href="/search?tag=Best%20Sellers"
+				>
+					Best sellers
 				</NavigationMenuLink>
 			</NavigationMenuList>
 		</NavigationMenu>

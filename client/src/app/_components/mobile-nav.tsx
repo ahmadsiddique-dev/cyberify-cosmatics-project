@@ -103,7 +103,7 @@ export function MobileNav() {
 									{...link}
 								/>
 							))}
-							<span className="text-sm">Company</span>
+							<span className="text-sm">Brands</span>
 							{companyLinks.map((link) => (
 								<LinkItem
 									className="rounded-lg p-2 active:bg-muted dark:active:bg-muted/50"

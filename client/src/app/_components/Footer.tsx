@@ -2,11 +2,8 @@
 import { cn } from "@/lib/utils";
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
-import { FacebookIcon } from "@/components/icons/facebook-icon";
-import { InstagramIcon } from "@/components/icons/instagram-icon";
-import { LinkedinIcon } from "@/components/icons/linkedin-icon";
-import { YoutubeIcon } from "@/components/icons/youtube-icon";
 import Link from "next/link";
+import { useAuthStore } from "@/store/useAuthStore";
 
 type FooterLink = {
 	title: string;
@@ -21,60 +18,64 @@ type FooterSection = {
 
 const footerLinks: FooterSection[] = [
 	{
-		label: "Product",
+		label: "Shop",
 		links: [
-			{ title: "Features", href: "#" },
-			{ title: "Pricing", href: "#" },
-			{ title: "Testimonials", href: "#" },
-			{ title: "Integration", href: "#" },
+			{ title: "All products", href: "/search" },
+			{ title: "Best sellers", href: "/search?tag=Best%20Sellers" },
+			{ title: "Cleansers", href: "/search?tag=Cleanser" },
+			{ title: "Face serums", href: "/search?tag=Face%20Serum" },
 		],
 	},
 	{
-		label: "Company",
+		label: "Skin concerns",
 		links: [
-			{ title: "FAQs", href: "#" },
-			{ title: "About Us", href: "#" },
-			{ title: "Privacy Policy", href: "#" },
-			{ title: "T&S", href: "#" },
+			{ title: "Acne & blemishes", href: "/search?tag=Acne%20%26%20Blemishes" },
+			{ title: "Anti-aging", href: "/search?tag=Anti-Aging" },
+			{ title: "Dark spots", href: "/search?tag=Dark%20Spots" },
+			{ title: "Moisturizers", href: "/search?tag=Moisturizer" },
 		],
 	},
 	{
-		label: "Resources",
+		label: "Popular brands",
 		links: [
-			{ title: "Blog", href: "#" },
-			{ title: "Changelog", href: "#" },
-			{ title: "Brand", href: "#" },
-			{ title: "Help", href: "#" },
+			{ title: "Golden Pearl", href: "/search?brand=Golden%20Pearl" },
+			{ title: "Eveline", href: "/search?brand=Eveline" },
+			{ title: "Skin1004", href: "/search?brand=Skin1004" },
+			{ title: "oneskin", href: "/search?brand=oneskin" },
 		],
 	},
 	{
-		label: "Social Links",
-		links: [
-			{
-				title: "Facebook",
-				href: "#",
-				icon: <FacebookIcon />,
-			},
-			{
-				title: "Instagram",
-				href: "#",
-				icon: <InstagramIcon />,
-			},
-			{
-				title: "Youtube",
-				href: "#",
-				icon: <YoutubeIcon />,
-			},
-			{
-				title: "LinkedIn",
-				href: "#",
-				icon: <LinkedinIcon />,
-			},
-		],
+		label: "Account",
+		links: [],
 	},
 ];
 
 export function Footer() {
+	const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+	const isInitializing = useAuthStore((state) => state.isInitializing);
+	const accountLinks: FooterLink[] = isAuthenticated
+		? [
+				{ title: "Profile", href: "/profile" },
+				{ title: "Orders", href: "/profile/orders" },
+				{ title: "Addresses", href: "/profile/addresses" },
+				{ title: "Search history", href: "/profile/searches" },
+			]
+		: [
+				{ title: "Sign in", href: "/login" },
+				{ title: "Create account", href: "/signup" },
+			];
+	const visibleFooterLinks = footerLinks
+		.filter((section) => section.label !== "Account" || !isInitializing)
+		.map((section) =>
+			section.label === "Account"
+				? {
+						...section,
+						label: isAuthenticated ? "Your account" : "Get started",
+						links: accountLinks,
+					}
+				: section
+		);
+
 	return (
 		<footer
 			className={cn(
@@ -90,12 +91,12 @@ export function Footer() {
 						Skin Care
 					</Link>
 					<p className="mt-8 text-muted-foreground text-sm md:mt-0">
-						Skincare for every day.
+						Find skincare for your routine and skin concerns.
 					</p>
 				</AnimatedContainer>
 
 				<div className="mt-10 grid grid-cols-2 gap-8 md:grid-cols-4 lg:col-span-2 lg:mt-0">
-					{footerLinks.map((section, index) => (
+					{visibleFooterLinks.map((section, index) => (
 						<AnimatedContainer delay={0.1 + index * 0.1} key={section.label}>
 							<div className="mb-10 md:mb-0">
 								<h3 className="font-heading text-xs">{section.label}</h3>
@@ -107,7 +108,6 @@ export function Footer() {
 												href={link.href}
 												key={`${section.label}-${link.title}`}
 											>
-												{link.icon}
 												{link.title}
 											</a>
 										</li>

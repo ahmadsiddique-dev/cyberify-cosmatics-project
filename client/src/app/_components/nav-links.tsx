@@ -1,132 +1,107 @@
+import {
+	BadgePercentIcon,
+	DropletsIcon,
+	FlaskConicalIcon,
+	Flower2Icon,
+	HeartIcon,
+	LeafIcon,
+	ShieldCheckIcon,
+	SparklesIcon,
+	SunIcon,
+} from "lucide-react";
+
 import type { LinkItemType } from "./sheard";
-import { GlobeIcon, LayersIcon, UserPlusIcon, BarChart3Icon, PlugIcon, CodeIcon, UsersIcon, StarIcon, HandshakeIcon, FileTextIcon, ShieldIcon, RotateCcwIcon, LeafIcon, HelpCircleIcon } from "lucide-react";
 
 export const productLinks: LinkItemType[] = [
 	{
-		label: "Website Builder",
-		href: "#",
-		description: "Create responsive websites with ease",
-		icon: (
-			<GlobeIcon
-			/>
-		),
+		label: "Cleansers",
+		href: "/search?tag=Cleanser",
+		description: "Gentle face washes for your daily routine",
+		icon: <DropletsIcon />,
 	},
 	{
-		label: "Cloud Platform",
-		href: "#",
-		description: "Deploy and scale apps in the cloud",
-		icon: (
-			<LayersIcon
-			/>
-		),
+		label: "Acne & blemishes",
+		href: "/search?tag=Acne%20%26%20Blemishes",
+		description: "Shop targeted care for breakouts and blemishes",
+		icon: <HeartIcon />,
 	},
 	{
-		label: "Team Collaboration",
-		href: "#",
-		description: "Tools to help your teams work better together",
-		icon: (
-			<UserPlusIcon
-			/>
-		),
+		label: "Face serums",
+		href: "/search?tag=Face%20Serum",
+		description: "Concentrated formulas for focused skin concerns",
+		icon: <FlaskConicalIcon />,
 	},
 	{
-		label: "Analytics",
-		href: "#",
-		description: "Track and analyze your website traffic",
-		icon: (
-			<BarChart3Icon
-			/>
-		),
+		label: "Moisturizers",
+		href: "/search?tag=Moisturizer",
+		description: "Daily hydration for soft, comfortable skin",
+		icon: <Flower2Icon />,
 	},
 	{
-		label: "Integrations",
-		href: "#",
-		description: "Connect your apps and services",
-		icon: (
-			<PlugIcon
-			/>
-		),
+		label: "Anti-aging",
+		href: "/search?tag=Anti-Aging",
+		description: "Explore products tagged for anti-aging care",
+		icon: <SparklesIcon />,
 	},
 	{
-		label: "API",
-		href: "#",
-		description: "Build custom integrations with our API",
-		icon: (
-			<CodeIcon
-			/>
-		),
+		label: "Dark spots",
+		href: "/search?tag=Dark%20Spots",
+		description: "Browse products for dark spots and uneven tone",
+		icon: <SunIcon />,
 	},
 ];
 
 export const companyLinks: LinkItemType[] = [
 	{
-		label: "About Us",
-		href: "#",
-		description: "Learn more about our story and team",
-		icon: (
-			<UsersIcon
-			/>
-		),
+		label: "Golden Pearl",
+		href: "/search?brand=Golden%20Pearl",
+		description: "Shop Golden Pearl skincare",
+		icon: <BadgePercentIcon />,
 	},
 	{
-		label: "Customer Stories",
-		href: "#",
-		description: "See how we've helped our clients succeed",
-		icon: (
-			<StarIcon
-			/>
-		),
+		label: "Eveline",
+		href: "/search?brand=Eveline",
+		description: "Shop Eveline skincare",
+		icon: <ShieldCheckIcon />,
 	},
 	{
-		label: "Partnerships",
-		href: "#",
-		icon: (
-			<HandshakeIcon
-			/>
-		),
-		description: "Collaborate with us for mutual growth",
+		label: "Skin1004",
+		href: "/search?brand=Skin1004",
+		description: "Shop Skin1004 skincare",
+		icon: <LeafIcon />,
+	},
+	{
+		label: "oneskin",
+		href: "/search?brand=oneskin",
+		description: "Shop oneskin skincare",
+		icon: <SparklesIcon />,
 	},
 ];
 
 export const companyLinks2: LinkItemType[] = [
 	{
-		label: "Terms of Service",
-		href: "#",
-		icon: (
-			<FileTextIcon
-			/>
-		),
+		label: "Medicube",
+		href: "/search?brand=Medicube",
+		icon: <SparklesIcon />,
 	},
 	{
-		label: "Privacy Policy",
-		href: "#",
-		icon: (
-			<ShieldIcon
-			/>
-		),
+		label: "Elmore",
+		href: "/search?brand=Elmore",
+		icon: <Flower2Icon />,
 	},
 	{
-		label: "Refund Policy",
-		href: "#",
-		icon: (
-			<RotateCcwIcon
-			/>
-		),
+		label: "Anua",
+		href: "/search?brand=Anua",
+		icon: <DropletsIcon />,
 	},
 	{
-		label: "Blog",
-		href: "#",
-		icon: (
-			<LeafIcon
-			/>
-		),
+		label: "Eminence",
+		href: "/search?brand=Eminence",
+		icon: <HeartIcon />,
 	},
 	{
-		label: "Help Center",
-		href: "#",
-		icon: (
-			<HelpCircleIcon
-			/>
-		),
+		label: "Jenpharm",
+		href: "/search?brand=Jenpharm",
+		icon: <FlaskConicalIcon />,
 	},
 ];
