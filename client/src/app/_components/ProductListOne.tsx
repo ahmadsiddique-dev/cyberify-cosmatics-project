@@ -215,7 +215,7 @@ export default function ProductListOne({
 function ProductSkeleton() {
   return (
     <div className="min-w-0" aria-hidden="true">
-      <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
+      <Skeleton className="aspect-square w-full rounded-2xl" />
       <div className="pt-4">
         <Skeleton className="h-3 w-1/3" />
         <div className="mt-3 space-y-2">
@@ -246,12 +246,12 @@ const Product = ({
       aria-label={`View ${product.title}`}
       className="group flex min-w-0 flex-1 flex-col rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
     >
-      <figure className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted">
+      <figure className="relative aspect-square w-full overflow-hidden rounded-2xl bg-muted">
         {product.featureImage && (
           <Image
             fill
             sizes="(max-width: 768px) 50vw, (max-width: 1024px) 50vw, 25vw"
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none"
+            className="object-contain"
             src={product.featureImage}
             alt={product.title}
           />
