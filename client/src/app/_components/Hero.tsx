@@ -1,34 +1,46 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 
 export default function Hero() {
   return (
-    <section className="py-10 lg:py-16">
-      <div className="mx-auto max-w-7xl px-4">
-        <div className="grid items-center gap-8 lg:grid-cols-2">
-          <header className="flex flex-col items-center text-center lg:items-start lg:text-left">
-            <Badge variant="outline">
-              🚀 Launch Faster
-              <ArrowUpRight />
-            </Badge>
-            <h1 className="font-heading font-semibold my-4 text-4xl text-balance md:text-5xl lg:leading-14">
-              All-in-One Platform for Managing Your SaaS
-            </h1>
-            <p className="text-muted-foreground mb-8 text-balance lg:text-lg">
-              Streamline operations, track metrics, and scale your SaaS business with ease.
-              Everything you need, in one powerful dashboard.
-            </p>
-            <div className="flex justify-center gap-2">
-              <Button render={<Link href="https://app.yoursaas.com/signup" />} nativeButton={false}>Start Free Trial</Button>
-              <Button variant="outline" render={<Link href="https://app.yoursaas.com/demo" />} nativeButton={false}>Request a Demo</Button>
-            </div>
-          </header>
-          <img
+    <section className="overflow-hidden border-b bg-muted/20">
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:gap-10 md:py-14 lg:gap-16 lg:py-16">
+        <div className="max-w-xl py-4">
+          <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            Skincare, discovered
+          </p>
+          <h1 className="font-heading text-4xl font-semibold leading-tight text-balance md:text-5xl lg:text-6xl">
+            Find the care your skin loves.
+          </h1>
+          <p className="mt-5 max-w-lg text-balance leading-7 text-muted-foreground md:text-lg">
+            From gentle cleansers to targeted serums, discover your next
+            everyday favorite.
+          </p>
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Button
+              render={<Link href="/search?tag=Best%20Sellers" />}
+              nativeButton={false}
+            >
+              Shop best sellers
+            </Button>
+            <Button
+              variant="outline"
+              render={<Link href="/search?tag=New" />}
+              nativeButton={false}
+            >
+              Explore new arrivals
+            </Button>
+          </div>
+        </div>
+        <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden rounded-3xl bg-muted shadow-sm">
+          <Image
             src="/hero.jpg"
-            alt="Dashboard interface of the SaaS platform"
-            className="aspect-square w-full rounded-md object-cover"
+            alt="Skincare and beauty products displayed together"
+            fill
+            priority
+            sizes="(max-width: 768px) 100vw, 50vw"
+            className="object-cover"
           />
         </div>
       </div>

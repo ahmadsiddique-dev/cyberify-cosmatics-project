@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -31,11 +31,21 @@ type ProductSearchResponse = {
   products: Product[];
 };
 
+type ProductListOneProps = {
+  personalize?: boolean;
+  tag?: string;
+  title?: string;
+  eyebrow?: string;
+  description?: string;
+};
+
 export default function ProductListOne({
   personalize = false,
-}: {
-  personalize?: boolean;
-}) {
+  tag,
+  title,
+  eyebrow,
+  description,
+}: ProductListOneProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [isPersonalized, setIsPersonalized] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,34 +65,43 @@ export default function ProductListOne({
       setError(null);
 
       try {
-        if (!personalize) {
-          const existingProducts = await FetchProductsListOne();
-          if (!active) return;
-          setProducts(existingProducts);
-          setIsPersonalized(false);
-        } else if (isAuthenticated) {
+        if (personalize && isAuthenticated) {
           const { data } = await api.get<RecommendationResponse>(
-            "/product/recommendations"
+            "/product/recommendations",
           );
           if (!active) return;
           setProducts(data.products);
           setIsPersonalized(data.personalized);
-        } else {
+        } else if (personalize || tag) {
           const { data } = await api.get<ProductSearchResponse>(
             "/product/search",
-            { params: { tag: "Best Sellers", inStock: true } }
+            {
+              params: {
+                tag: tag ?? "Best Sellers",
+                inStock: true,
+                ...(tag ? { sort: "newest" } : {}),
+              },
+            },
           );
           if (!active) return;
           setProducts(data.products.slice(0, 4));
           setIsPersonalized(false);
+        } else {
+          const existingProducts = await FetchProductsListOne();
+          if (!active) return;
+          setProducts(existingProducts);
+          setIsPersonalized(false);
         }
       } catch (loadError) {
         if (!active) return;
-        setError(axios.isAxiosError<{ message?: string }>(loadError)
-          ? loadError.response?.data?.message ?? "We couldn't load products right now."
-          : loadError instanceof Error
-            ? loadError.message
-            : "We couldn't load products right now.");
+        setError(
+          axios.isAxiosError<{ message?: string }>(loadError)
+            ? (loadError.response?.data?.message ??
+                "We couldn't load products right now.")
+            : loadError instanceof Error
+              ? loadError.message
+              : "We couldn't load products right now.",
+        );
       } finally {
         if (active) setIsLoading(false);
       }
@@ -92,48 +111,61 @@ export default function ProductListOne({
     return () => {
       active = false;
     };
-  }, [isAuthenticated, isInitializing, personalize]);
+  }, [isAuthenticated, isInitializing, personalize, tag]);
 
-  const heading = !personalize
-    ? "Similar Products"
-    : isPersonalized
-      ? "Picked for you"
-      : "Best-loved skincare";
+  const heading =
+    title ??
+    (!personalize
+      ? "Similar Products"
+      : isPersonalized
+        ? "Picked for you"
+        : "Best-loved skincare");
+  const sectionEyebrow =
+    eyebrow ??
+    (personalize
+      ? isPersonalized
+        ? "Made for your routine"
+        : "The community favorites"
+      : undefined);
+  const sectionDescription =
+    description ??
+    (!personalize
+      ? "Explore more from our collection."
+      : isPersonalized
+        ? "Inspired by products from your recent image searches."
+        : "A few customer favorites to start with.");
+  const headingId = `product-list-${(
+    tag ?? (personalize ? "recommendations" : "similar")
+  )
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")}-heading`;
 
   return (
-    <section
-      className="py-12 lg:py-20"
-      aria-labelledby="product-list-one-heading"
-    >
+    <section className="py-12 lg:py-20" aria-labelledby={headingId}>
       <div className="mx-auto max-w-7xl px-4">
         <header className="mb-7 flex items-end justify-between gap-4 md:mb-9">
           <div>
-            {personalize && (
+            {sectionEyebrow && (
               <p className="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                {isPersonalized
-                  ? "Made for your routine"
-                  : "The community favorites"}
+                {sectionEyebrow}
               </p>
             )}
-            <h2
-              id="product-list-one-heading"
-              className="font-heading text-2xl md:text-3xl"
-            >
+            <h2 id={headingId} className="font-heading text-2xl md:text-3xl">
               {heading}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              {!personalize
-                ? "Explore more from our collection."
-                : isPersonalized
-                  ? "Inspired by products from your recent image searches."
-                  : "A few customer favorites to start with."}
+              {sectionDescription}
             </p>
           </div>
           <Button
             variant="link"
             size="sm"
             className="px-0!"
-            render={<Link href="/search?tag=Best%20Sellers" />}
+            render={
+              <Link
+                href={`/search?tag=${encodeURIComponent(tag ?? "Best Sellers")}`}
+              />
+            }
             nativeButton={false}
           >
             View all
@@ -145,25 +177,25 @@ export default function ProductListOne({
           className="grid grid-cols-2 gap-x-3 gap-y-7 md:gap-x-5 md:gap-y-9 lg:grid-cols-4 lg:gap-x-6"
           aria-busy={isLoading}
         >
-          {isLoading
-            ? (
-                <>
-                  <span className="sr-only" role="status">
-                    Loading products
-                  </span>
-                  {Array.from({ length: 4 }, (_, index) => (
-                    <ProductSkeleton key={index} />
-                  ))}
-                </>
-              )
-            : products.map((product) => (
-                <Product
-                  key={product.id}
-                  product={product}
-                  personalized={isPersonalized}
-                  recommendationsEnabled={personalize}
-                />
+          {isLoading ? (
+            <>
+              <span className="sr-only" role="status">
+                Loading products
+              </span>
+              {Array.from({ length: 4 }, (_, index) => (
+                <ProductSkeleton key={index} />
               ))}
+            </>
+          ) : (
+            products.map((product) => (
+              <Product
+                key={product.id}
+                product={product}
+                personalized={isPersonalized}
+                recommendationsEnabled={personalize}
+              />
+            ))
+          )}
         </div>
         {!isLoading && !error && products.length === 0 && (
           <p className="mt-4 text-sm text-muted-foreground">
@@ -245,23 +277,23 @@ const Product = ({
       </div>
     </Link>
     <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/70 pt-3">
-        <p className="text-sm font-semibold tabular-nums">
-          {product.currency} {product.price}
-        </p>
-        <Button
-          variant="outline"
-          size="icon-lg"
-          className="rounded-full border-border transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
-          render={
-            <Link
-              href={`/product/${product.slug}`}
-              aria-label={`View ${product.title}`}
-            />
-          }
-          nativeButton={false}
-        >
-          <ArrowUpRight className="size-4" />
-        </Button>
+      <p className="text-sm font-semibold tabular-nums">
+        {product.currency} {product.price}
+      </p>
+      <Button
+        variant="outline"
+        size="icon-lg"
+        className="rounded-full border-border transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+        render={
+          <Link
+            href={`/product/${product.slug}`}
+            aria-label={`View ${product.title}`}
+          />
+        }
+        nativeButton={false}
+      >
+        <ArrowUpRight className="size-4" />
+      </Button>
     </div>
   </article>
 );
