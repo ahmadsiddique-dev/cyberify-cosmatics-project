@@ -1,4 +1,4 @@
-import { asc, cosineDistance, isNotNull } from "drizzle-orm";
+import { and, asc, cosineDistance, isNotNull, notInArray } from "drizzle-orm";
 
 import { db } from "./db.ts";
 import ProductTable from "../schemas/product.schema.ts";
@@ -25,9 +25,15 @@ export type ProductMatch = {
  */
 export async function QueryProducts(
     embeddings: number[],
-    limit = 5
+    limit = 5,
+    excludedProductIds: number[] = []
 ): Promise<ProductMatch[]> {
     const distance = cosineDistance(ProductTable.embedding, embeddings);
+    const conditions = [isNotNull(ProductTable.embedding)];
+
+    if (excludedProductIds.length > 0) {
+        conditions.push(notInArray(ProductTable.id, excludedProductIds));
+    }
 
     const rows = await db
         .select({
@@ -41,7 +47,7 @@ export async function QueryProducts(
             distance,
         })
         .from(ProductTable)
-        .where(isNotNull(ProductTable.embedding))
+        .where(and(...conditions))
         .orderBy(asc(distance))
         .limit(limit);
 

@@ -5,7 +5,6 @@ import { useScroll } from "@/hooks/use-scroll";
 import { Button } from "@/components/ui/button";
 import { DesktopNav } from "./desktop-nav";
 import { MobileNav } from "./mobile-nav";
-import Image from "next/image";
 import Link from "next/link";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useLogout } from "@/hooks/use-logout";
@@ -63,18 +62,12 @@ export function Header() {
     >
       <nav className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
         <div className="flex items-center gap-5">
-          <a
-            className="rounded-lg px-3 py-2.5 hover:bg-muted dark:hover:bg-muted/50"
-            href="#"
+          <Link
+            className="rounded-lg px-3 py-2.5 font-semibold tracking-tight text-foreground hover:bg-muted dark:hover:bg-muted/50"
+            href="/"
           >
-            <Image
-              className="text-white"
-              src="/logo.svg"
-              alt="Logo"
-              width={40}
-              height={40}
-            />
-          </a>
+            Skin Care
+          </Link>
           <DesktopNav />
         </div>
         <div className="hidden items-center gap-2 md:flex">

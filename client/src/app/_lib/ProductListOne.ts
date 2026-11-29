@@ -1,15 +1,27 @@
 "use server";
-import { db } from "@/lib/db";
+
 import { sql } from "drizzle-orm";
 
-export async function FetchProductsListOne() {
-  const result = await db.execute(
+import { db } from "@/lib/db";
+
+export type ExistingProduct = {
+  id: number;
+  title: string;
+  slug: string;
+  brand: string;
+  price: string;
+  currency: string;
+  featureImage: string | null;
+};
+
+export async function FetchProductsListOne(): Promise<ExistingProduct[]> {
+  const result = await db.execute<ExistingProduct>(
     sql`
-    SELECT id, title, "featureImage" AS image, price, "createdAt", "updatedAt"
-    FROM products
-    WHERE id < 5
+      SELECT id, title, slug, brand, currency, price, "featureImage"
+      FROM products
+      WHERE id < 5
     `,
   );
-  console.log(result.rows);
-  return result.rows
+
+  return result.rows;
 }

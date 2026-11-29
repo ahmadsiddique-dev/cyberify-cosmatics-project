@@ -26,6 +26,8 @@ import ProductTable from "../schemas/product.schema.ts";
 import { SearchTable } from "../schemas/search.schema.ts";
 
 const MAX_RESULTS = 3;
+const RECOMMENDATION_LIMIT = 4;
+const RECENT_SEARCH_LIMIT = 5;
 const SEARCH_PAGE_SIZE = 24;
 const MAX_SEARCH_LENGTH = 100;
 
@@ -198,6 +200,46 @@ const SearchProducts = async (req: Request, res: Response) => {
     }
 };
 
+const GetProductBySlug = async (req: Request, res: Response) => {
+    const slug = req.params.slug;
+
+    if (typeof slug !== "string" || slug.trim().length === 0 || slug.length > 255) {
+        return res.status(400).json({ message: "Invalid product slug" });
+    }
+
+    try {
+        const [product] = await db
+            .select({
+                title: ProductTable.title,
+                description: ProductTable.description,
+                brand: ProductTable.brand,
+                currency: ProductTable.currency,
+                available: ProductTable.available,
+                price: ProductTable.price,
+                images: ProductTable.images,
+                featureImage: ProductTable.featureImage,
+            })
+            .from(ProductTable)
+            .where(eq(ProductTable.slug, slug))
+            .limit(1);
+
+        if (!product) {
+            return res.status(404).json({ message: "Product not found" });
+        }
+
+        return res.status(200).json({ product });
+    } catch (error) {
+        console.error(
+            "Loading product details failed:",
+            error instanceof Error ? error.message : error
+        );
+
+        return res.status(500).json({
+            message: "Something went wrong while loading this product.",
+        });
+    }
+};
+
 function getQueryString(req: Request, key: string): string {
     const value = req.query[key];
     return typeof value === "string" ? value.trim() : "";
@@ -235,6 +277,149 @@ function escapeLikePattern(value: string): string {
 
 function getUserId(req: Request): number | null {
     return req.user?.userId ?? null;
+}
+
+const GetProductRecommendations = async (req: Request, res: Response) => {
+    const userId = getUserId(req);
+
+    if (!userId) {
+        return res.status(401).json({ message: "Authentication required" });
+    }
+
+    try {
+        const searches = await db
+            .select({ resultIds: SearchTable.resultIds })
+            .from(SearchTable)
+            .where(eq(SearchTable.userId, userId))
+            .orderBy(desc(SearchTable.createdAt))
+            .limit(RECENT_SEARCH_LIMIT);
+
+        const anchorWeights = new Map<number, number>();
+
+        searches.forEach((search, searchIndex) => {
+            const recencyWeight = 1 / (searchIndex + 1);
+            const resultIds = Array.isArray(search.resultIds)
+                ? search.resultIds.slice(0, MAX_RESULTS)
+                : [];
+
+            resultIds.forEach((id, rank) => {
+                if (!Number.isSafeInteger(id) || id <= 0) {
+                    return;
+                }
+
+                const rankWeight = MAX_RESULTS - rank;
+                anchorWeights.set(
+                    id,
+                    (anchorWeights.get(id) ?? 0) + recencyWeight * rankWeight
+                );
+            });
+        });
+
+        if (anchorWeights.size > 0) {
+            const anchors = await db
+                .select({
+                    id: ProductTable.id,
+                    embedding: ProductTable.embedding,
+                })
+                .from(ProductTable)
+                .where(inArray(ProductTable.id, [...anchorWeights.keys()]));
+
+            const vectors = anchors.flatMap((anchor) => {
+                const embedding = parseEmbedding(anchor.embedding);
+                const weight = anchorWeights.get(anchor.id);
+
+                return embedding && weight
+                    ? [{ embedding, weight }]
+                    : [];
+            });
+            const dimensions = vectors[0]?.embedding.length;
+            const matchingVectors = dimensions
+                ? vectors.filter(({ embedding }) => embedding.length === dimensions)
+                : [];
+
+            if (matchingVectors.length > 0 && dimensions) {
+                const totalWeight = matchingVectors.reduce(
+                    (total, vector) => total + vector.weight,
+                    0
+                );
+                const weightedAverage = Array.from(
+                    { length: dimensions },
+                    (_, dimension) =>
+                        matchingVectors.reduce(
+                            (total, vector) =>
+                                total +
+                                vector.embedding[dimension] * vector.weight,
+                            0
+                        ) / totalWeight
+                );
+                const magnitude = Math.sqrt(
+                    weightedAverage.reduce(
+                        (total, component) => total + component * component,
+                        0
+                    )
+                );
+
+                if (magnitude > 0 && Number.isFinite(magnitude)) {
+                    const preferenceEmbedding = weightedAverage.map(
+                        (component) => component / magnitude
+                    );
+                    const products = await QueryProducts(
+                        preferenceEmbedding,
+                        RECOMMENDATION_LIMIT,
+                        [...anchorWeights.keys()]
+                    );
+
+                    if (products.length > 0) {
+                        return res.status(200).json({
+                            products,
+                            personalized: true,
+                        });
+                    }
+                }
+            }
+        }
+
+        const products = await db
+            .select({
+                id: ProductTable.id,
+                title: ProductTable.title,
+                slug: ProductTable.slug,
+                brand: ProductTable.brand,
+                price: ProductTable.price,
+                currency: ProductTable.currency,
+                featureImage: ProductTable.featureImage,
+            })
+            .from(ProductTable)
+            .where(
+                and(
+                    sql`${ProductTable.tags} @> ARRAY['Best Sellers']::text[]`,
+                    eq(ProductTable.available, true)
+                )
+            )
+            .orderBy(desc(ProductTable.createdAt), desc(ProductTable.id))
+            .limit(RECOMMENDATION_LIMIT);
+
+        return res.status(200).json({ products, personalized: false });
+    } catch (error) {
+        console.error(
+            "Loading product recommendations failed:",
+            error instanceof Error ? error.message : error
+        );
+
+        return res.status(500).json({
+            message: "Something went wrong while loading recommendations.",
+        });
+    }
+};
+
+function parseEmbedding(value: unknown): number[] | null {
+    return Array.isArray(value) &&
+        value.every(
+            (component): component is number =>
+                typeof component === "number" && Number.isFinite(component)
+        )
+        ? value
+        : null;
 }
 
 const GetSearchHistory = async (req: Request, res: Response) => {
@@ -433,4 +618,10 @@ const SearchProduct = async (req: Request, res: Response) => {
     }
 };
 
-export { GetSearchHistory, SearchProduct, SearchProducts };
+export {
+    GetProductBySlug,
+    GetProductRecommendations,
+    GetSearchHistory,
+    SearchProduct,
+    SearchProducts,
+};

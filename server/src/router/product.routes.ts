@@ -3,6 +3,8 @@ import multer from "multer";
 import type { NextFunction, Request, Response } from "express";
 
 import {
+    GetProductBySlug,
+    GetProductRecommendations,
     GetSearchHistory,
     SearchProduct,
     SearchProducts,
@@ -13,8 +15,10 @@ import { RequireAuth } from "../middleware/auth.middleware.ts";
 
 const router = Router();
 
+router.get("/item/:slug", GetProductBySlug);
 router.get("/search", SearchProducts);
 router.get("/searches", RequireAuth, GetSearchHistory);
+router.get("/recommendations", RequireAuth, GetProductRecommendations);
 
 router.post(
     "/skincare",

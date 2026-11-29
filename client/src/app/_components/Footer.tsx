@@ -6,7 +6,7 @@ import { FacebookIcon } from "@/components/icons/facebook-icon";
 import { InstagramIcon } from "@/components/icons/instagram-icon";
 import { LinkedinIcon } from "@/components/icons/linkedin-icon";
 import { YoutubeIcon } from "@/components/icons/youtube-icon";
-import Image from "next/image";
+import Link from "next/link";
 
 type FooterLink = {
 	title: string;
@@ -86,9 +86,11 @@ export function Footer() {
 
 			<div className="grid w-full gap-8 py-6 md:py-8 lg:grid-cols-3 lg:gap-8">
 				<AnimatedContainer className="space-y-4">
-					<Image src={"/logo.svg"} height={250} width={150} alt="brand logo" className="h-4" />
+					<Link href="/" className="font-semibold tracking-tight text-foreground">
+						Skin Care
+					</Link>
 					<p className="mt-8 text-muted-foreground text-sm md:mt-0">
-						Beautify your app with efferd.
+						Skincare for every day.
 					</p>
 				</AnimatedContainer>
 
@@ -119,7 +121,7 @@ export function Footer() {
 			<div className="h-px w-full bg-linear-to-r via-border" />
 			<div className="flex w-full items-center justify-center py-4">
 				<p className="text-muted-foreground text-sm">
-					&copy; 2026 <a href="http://ahmadsiddique.dev" className="text-accent-foreground" target="_blank">Ahmad Siddique</a>, All rights reserved
+					&copy; 2026 Skin Care, all rights reserved
 				</p>
 			</div>
 		</footer>

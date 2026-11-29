@@ -11,7 +11,7 @@ export default function page() {
 			<Header />
 			<main className="grow">
 				<Hero />
-				<ProductListOne />
+				<ProductListOne personalize />
 				<ProductListTwo />
 				<ProductListThree />
 			</main>
