@@ -1,0 +1,112 @@
+import {
+    GetObjectCommand,
+    PutObjectCommand,
+    S3Client,
+} from "@aws-sdk/client-s3";
+
+const BUCKET = process.env.R2_BUCKET ?? "ahmadsiddique";
+
+let cachedClient: S3Client | null = null;
+
+function getClient(): S3Client {
+    if (cachedClient) {
+        return cachedClient;
+    }
+
+    const endpoint = process.env.CF_ENDPOINT;
+    const accessKeyId = process.env.ACCESS_KEY_ID;
+    const secretAccessKey = process.env.SECRET_ACCESS_KEY;
+
+    if (!endpoint || !accessKeyId || !secretAccessKey) {
+        throw new Error("R2 storage is not configured");
+    }
+
+    cachedClient = new S3Client({
+        region: "auto",
+        endpoint,
+        credentials: {
+            accessKeyId,
+            secretAccessKey,
+        },
+    });
+
+    return cachedClient;
+}
+
+function imageProxyPath(key: string): string {
+    return `/api/v1/product/images/${key.split("/").pop()}`;
+}
+
+/**
+ * Public URL for an object.
+ *
+ * Priority:
+ * 1. R2_PUBLIC_BASE_URL (bucket's r2.dev URL or a custom domain)
+ * 2. The API's own image proxy, built from the incoming request's origin
+ * 3. The raw S3 endpoint (usually not public; last-resort fallback)
+ */
+export function getPublicUrl(key: string, requestBaseUrl?: string): string {
+    const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL?.replace(/\/+$/, "");
+
+    if (publicBaseUrl) {
+        return `${publicBaseUrl}/${key}`;
+    }
+
+    if (requestBaseUrl) {
+        return `${requestBaseUrl.replace(/\/+$/, "")}${imageProxyPath(key)}`;
+    }
+
+    const endpoint = process.env.CF_ENDPOINT?.replace(/\/+$/, "");
+
+    if (!endpoint) {
+        throw new Error("R2 storage is not configured");
+    }
+
+    return `${endpoint}/${BUCKET}/${key}`;
+}
+
+export type UploadedImage = {
+    key: string;
+    url: string;
+};
+
+export async function uploadImageToR2(
+    key: string,
+    body: Buffer,
+    contentType = "image/jpeg",
+    requestBaseUrl?: string
+): Promise<UploadedImage> {
+    await getClient().send(
+        new PutObjectCommand({
+            Bucket: BUCKET,
+            Key: key,
+            Body: body,
+            ContentType: contentType,
+        })
+    );
+
+    return {
+        key,
+        url: getPublicUrl(key, requestBaseUrl),
+    };
+}
+
+export async function getImageFromR2(key: string) {
+    const response = await getClient().send(
+        new GetObjectCommand({
+            Bucket: BUCKET,
+            Key: key,
+        })
+    );
+
+    const bytes = await response.Body?.transformToByteArray();
+
+    if (!bytes) {
+        throw new Error("Image not found");
+    }
+
+    return {
+        body: Buffer.from(bytes),
+        contentType: response.ContentType ?? "image/jpeg",
+    };
+}
