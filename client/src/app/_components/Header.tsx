@@ -36,6 +36,8 @@ import {
 } from "@/components/ui/popover";
 import ImageSearch from "./ImageSearch";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { FormEvent } from "react";
 
 export function Header() {
   const scrolled = useScroll(10);
@@ -44,6 +46,13 @@ export function Header() {
   const user = useAuthStore((state) => state.user);
   const logout = useLogout();
   const router = useRouter();
+  const [searchTerm, setSearchTerm] = useState("");
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    router.push(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
+  }
 
   return (
     <header
@@ -69,20 +78,32 @@ export function Header() {
           <DesktopNav />
         </div>
         <div className="hidden items-center gap-2 md:flex">
-          <Input type="text" placeholder="search" />
+          <form className="flex items-center gap-1" role="search" onSubmit={handleSearch}>
+            <Input
+              className="w-40 lg:w-48"
+              type="search"
+              placeholder="Search products"
+              aria-label="Search products"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+            <Button
+              type="submit"
+              variant="ghost"
+              size="icon"
+              aria-label="Submit product search"
+            >
+              <Search />
+            </Button>
+          </form>
           <Popover>
             <PopoverTrigger render={<Button />}>
               <ScanSearch />
             </PopoverTrigger>
-            <PopoverContent>
-              <div>
-                <ImageSearch />
-              </div>
+            <PopoverContent className="w-[min(94vw,540px)] p-0" align="end" sideOffset={8}>
+              <ImageSearch />
             </PopoverContent>
           </Popover>
-          <Button variant={"ghost"}>
-            <Search />
-          </Button>
           {isInitializing ? null : isAuthenticated ? (
             user === null ? (
               <Link href="/profile">

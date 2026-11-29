@@ -2,12 +2,19 @@ import { Router } from "express";
 import multer from "multer";
 import type { NextFunction, Request, Response } from "express";
 
-import { SearchProduct } from "../controller/product.controller.ts";
+import {
+    GetSearchHistory,
+    SearchProduct,
+    SearchProducts,
+} from "../controller/product.controller.ts";
 import { getImageFromR2 } from "../lib/S3.ts";
 import { MAX_FILE_SIZE, upload } from "../lib/uploader.ts";
 import { RequireAuth } from "../middleware/auth.middleware.ts";
 
 const router = Router();
+
+router.get("/search", SearchProducts);
+router.get("/searches", RequireAuth, GetSearchHistory);
 
 router.post(
     "/skincare",

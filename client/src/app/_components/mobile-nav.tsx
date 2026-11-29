@@ -9,6 +9,11 @@ import Link from "next/link";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useLogout } from "@/hooks/use-logout";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Input } from "@/components/ui/input";
+import { Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import ImageSearch from "./ImageSearch";
+import { ScanSearch } from "lucide-react";
 
 export function MobileNav() {
 	const [open, setOpen] = React.useState(false);
@@ -16,6 +21,15 @@ export function MobileNav() {
 	const isInitializing = useAuthStore((state) => state.isInitializing);
 	const user = useAuthStore((state) => state.user);
 	const logout = useLogout();
+	const router = useRouter();
+	const [searchTerm, setSearchTerm] = React.useState("");
+
+	function handleSearch(event: React.FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const query = searchTerm.trim();
+		setOpen(false);
+		router.push(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
+	}
 
 	return (
 		<div className="md:hidden">
@@ -57,6 +71,29 @@ export function MobileNav() {
 						)}
 						data-slot={open ? "open" : "closed"}
 					>
+						<form
+							className="mb-5 flex items-center gap-2"
+							role="search"
+							onSubmit={handleSearch}
+						>
+							<Input
+								type="search"
+								placeholder="Search products"
+								aria-label="Search products"
+								value={searchTerm}
+								onChange={(event) => setSearchTerm(event.target.value)}
+							/>
+							<Button type="submit" size="icon" aria-label="Submit product search">
+								<Search />
+							</Button>
+						</form>
+						<div className="mb-5 overflow-hidden rounded-2xl border bg-card">
+							<div className="flex items-center gap-2 px-4 pt-4 text-sm font-medium">
+								<ScanSearch className="size-4" aria-hidden="true" />
+								Image search
+							</div>
+							<ImageSearch />
+						</div>
 						<div className="flex w-full flex-col gap-y-2">
 							<span className="text-sm">Product</span>
 							{productLinks.map((link) => (
