@@ -1,11 +1,13 @@
 import { z } from "zod";
 
+export const usernameSchema = z
+    .string()
+    .trim()
+    .min(3, "Username must be at least 3 characters")
+    .max(100, "Username is too long");
+
 export const signupSchema = z.object({
-    userName: z
-        .string()
-        .trim()
-        .min(3, "Username must be at least 3 characters")
-        .max(100, "Username is too long"),
+    userName: usernameSchema,
     fullName: z
         .string()
         .trim()
@@ -30,6 +32,15 @@ export const loginSchema = z.object({
         .string()
         .min(1, "Password is required")
         .max(100, "Password is too long"),
+});
+
+export const updateProfileSchema = z.object({
+    userName: usernameSchema,
+    fullName: z
+        .string()
+        .trim()
+        .min(3, "Full name must be at least 3 characters")
+        .max(100, "Full name is too long"),
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

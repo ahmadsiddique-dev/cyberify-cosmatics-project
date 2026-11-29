@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -6,7 +6,12 @@ import sharp from "sharp";
 import { db } from "../lib/db.ts";
 import { getImageFromR2, uploadImageToR2 } from "../lib/S3.ts";
 import UserTable from "../schemas/user.schema.ts";
-import { loginSchema, signupSchema } from "../schemas/auth.schema.ts";
+import {
+    loginSchema,
+    signupSchema,
+    updateProfileSchema,
+    usernameSchema,
+} from "../schemas/auth.schema.ts";
 
 import {
     GenerateAccessToken,
@@ -329,6 +334,113 @@ export const MeController = async (
 
         return res.status(500).json({
             message: "Internal server error",
+        });
+    }
+};
+
+export const UpdateProfileController = async (
+    req: Request,
+    res: Response
+) => {
+    const parsed = updateProfileSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+        return validationError(res, parsed.error.issues);
+    }
+
+    const userId = req.user!.userId;
+
+    try {
+        const [existingUserName] = await db
+            .select({ id: UserTable.id })
+            .from(UserTable)
+            .where(
+                and(
+                    eq(UserTable.userName, parsed.data.userName),
+                    ne(UserTable.id, userId)
+                )
+            )
+            .limit(1);
+
+        if (existingUserName) {
+            return res.status(409).json({
+                message: "This username is already taken",
+            });
+        }
+
+        const [user] = await db
+            .update(UserTable)
+            .set(parsed.data)
+            .where(eq(UserTable.id, userId))
+            .returning(publicUserColumns);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found",
+            });
+        }
+
+        const accessToken = GenerateAccessToken({
+            userId: user.id,
+            userName: user.userName,
+            email: user.email,
+        });
+
+        return res.status(200).json({
+            message: "Profile updated",
+            user,
+            accessToken,
+        });
+    } catch (error) {
+        if (
+            typeof error === "object" &&
+            error !== null &&
+            "code" in error &&
+            error.code === "23505"
+        ) {
+            return res.status(409).json({
+                message: "This username is already taken",
+            });
+        }
+
+        console.error("Profile details update error:", error);
+
+        return res.status(500).json({
+            message: "Could not update profile details",
+        });
+    }
+};
+
+export const CheckUsernameAvailabilityController = async (
+    req: Request,
+    res: Response
+) => {
+    const parsed = usernameSchema.safeParse(req.query.username);
+
+    if (!parsed.success) {
+        return validationError(res, parsed.error.issues);
+    }
+
+    try {
+        const [existingUserName] = await db
+            .select({ id: UserTable.id })
+            .from(UserTable)
+            .where(
+                and(
+                    eq(UserTable.userName, parsed.data),
+                    ne(UserTable.id, req.user!.userId)
+                )
+            )
+            .limit(1);
+
+        return res.status(200).json({
+            available: !existingUserName,
+        });
+    } catch (error) {
+        console.error("Username availability check failed:", error);
+
+        return res.status(500).json({
+            message: "Could not check username availability",
         });
     }
 };

@@ -76,8 +76,8 @@ export function ProfileShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <Button
-            variant="destructive"
-            className="mt-1 w-full justify-start"
+            variant="ghost"
+            className="mt-1 text-red-500 hover:text-red-500 hover:bg-red-100 w-full justify-start"
             onClick={() => void logout()}
           >
             <LogOutIcon className="size-4" aria-hidden="true" />

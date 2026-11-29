@@ -8,6 +8,8 @@ import {
     RefreshController,
     LogoutController,
     MeController,
+    UpdateProfileController,
+    CheckUsernameAvailabilityController,
     UpdateProfileImageController,
     GetProfileImageController,
 } from "../controller/auth.controller.ts";
@@ -22,6 +24,12 @@ router.post("/refresh", RefreshController);
 router.post("/logout", LogoutController);
 
 router.get("/me", RequireAuth, MeController);
+router.get(
+    "/username-availability",
+    RequireAuth,
+    CheckUsernameAvailabilityController
+);
+router.patch("/profile", RequireAuth, UpdateProfileController);
 router.post(
     "/profile-image",
     RequireAuth,
