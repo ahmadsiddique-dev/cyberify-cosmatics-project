@@ -14,7 +14,7 @@ import { TooManyRequestsError } from "./errors.ts";
 import { OtpEmail } from "../emails/otpEmail.ts";
 import { EmailOtpTable } from "../schemas/emailOtp.schema.ts";
 
-export type OtpPurpose = "signup" | "login" | "email_change";
+export type OtpPurpose = "signup" | "login" | "email_change" | "password_reset";
 
 export const OTP_EXPIRY_MINUTES = 10;
 export const OTP_RESEND_DELAY_SECONDS = 60;
@@ -186,6 +186,7 @@ export async function sendOtpEmail(challenge: IssuedOtp) {
         signup: "Verify your email for Skin Care",
         login: "Your Skin Care sign-in code",
         email_change: "Confirm your new Skin Care email",
+        password_reset: "Your Skin Care password reset code",
     };
     const email = createElement(OtpEmail, {
         code: challenge.code,

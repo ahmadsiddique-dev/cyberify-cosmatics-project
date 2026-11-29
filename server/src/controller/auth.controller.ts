@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import sharp from "sharp";
@@ -7,6 +7,7 @@ import { db } from "../lib/db.ts";
 import {
     createOtpChallenge,
     OTP_MAX_ATTEMPTS,
+    OtpRateLimitError,
     sendOtpEmail,
     verifyOtpCode,
     type OtpPurpose,
@@ -30,6 +31,8 @@ import {
     emailChangeSchema,
     loginSchema,
     otpChallengeSchema,
+    passwordResetRequestSchema,
+    passwordResetSchema,
     signupSchema,
     updateProfileSchema,
     usernameSchema,
@@ -469,6 +472,164 @@ export const RequestEmailChangeController = async (
     return res.status(200).json({
         message: "A verification code was sent to your new email.",
         ...challenge,
+    });
+};
+
+export const RequestPasswordResetController = async (
+    req: Request,
+    res: Response
+) => {
+    const { email } = parseInput(passwordResetRequestSchema, req.body);
+
+    const [user] = await db
+        .select({
+            id: UserTable.id,
+            email: UserTable.email,
+        })
+        .from(UserTable)
+        .where(eq(UserTable.email, email))
+        .limit(1);
+
+    if (user) {
+        try {
+            await createAndSendOtp(user.id, user.email, "password_reset");
+        } catch (error) {
+            if (error instanceof OtpRateLimitError) {
+                return res.status(202).json({
+                    message:
+                        "If an account exists for that email, a password reset code has been sent.",
+                });
+            }
+
+            if (error instanceof ServiceUnavailableError) {
+                throw new ServiceUnavailableError(
+                    "We could not send a password reset code. Please try again later.",
+                    {
+                        code: "PASSWORD_RESET_EMAIL_FAILED",
+                        cause: error,
+                    }
+                );
+            }
+
+            throw error;
+        }
+    }
+
+    return res.status(202).json({
+        message:
+            "If an account exists for that email, a password reset code has been sent.",
+    });
+};
+
+type PasswordResetResult = { ok: true } | { ok: false; error: AppError };
+
+export const ResetPasswordController = async (req: Request, res: Response) => {
+    const { email, code, password } = parseInput(passwordResetSchema, req.body);
+
+    const [user] = await db
+        .select({ id: UserTable.id })
+        .from(UserTable)
+        .where(eq(UserTable.email, email))
+        .limit(1);
+
+    if (!user) {
+        throw new BadRequestError("Invalid or expired password reset code.");
+    }
+
+    const result = await db.transaction(
+        async (tx): Promise<PasswordResetResult> => {
+            await tx.execute(sql`
+                SELECT pg_advisory_xact_lock(
+                    hashtext(${String(user.id)}),
+                    hashtext(${"password_reset"})
+                )
+            `);
+
+            const [challenge] = await tx
+                .select()
+                .from(EmailOtpTable)
+                .where(
+                    and(
+                        eq(EmailOtpTable.userId, user.id),
+                        eq(EmailOtpTable.email, email),
+                        eq(EmailOtpTable.purpose, "password_reset"),
+                        isNull(EmailOtpTable.consumedAt)
+                    )
+                )
+                .orderBy(desc(EmailOtpTable.createdAt))
+                .for("update")
+                .limit(1);
+
+            const now = new Date();
+            if (!challenge || challenge.expiresAt <= now) {
+                return {
+                    ok: false,
+                    error: new BadRequestError(
+                        "Invalid or expired password reset code."
+                    ),
+                };
+            }
+
+            if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
+                return {
+                    ok: false,
+                    error: new TooManyRequestsError(
+                        "Too many incorrect codes. Request a new one."
+                    ),
+                };
+            }
+
+            if (!verifyOtpCode(challenge.id, code, challenge.codeHash)) {
+                await tx
+                    .update(EmailOtpTable)
+                    .set({
+                        attempts: sql`${EmailOtpTable.attempts} + 1`,
+                    })
+                    .where(eq(EmailOtpTable.id, challenge.id));
+
+                return {
+                    ok: false,
+                    error: new BadRequestError(
+                        "That code is incorrect. Check it and try again."
+                    ),
+                };
+            }
+
+            const hashedPassword = await hashPassword(password);
+
+            await tx
+                .update(EmailOtpTable)
+                .set({ consumedAt: now })
+                .where(eq(EmailOtpTable.id, challenge.id));
+
+            const [updatedUser] = await tx
+                .update(UserTable)
+                .set({
+                    password: hashedPassword,
+                    refreshToken: null,
+                })
+                .where(eq(UserTable.id, user.id))
+                .returning({ id: UserTable.id });
+
+            if (!updatedUser) {
+                return {
+                    ok: false,
+                    error: new NotFoundError("User not found"),
+                };
+            }
+
+            return { ok: true };
+        }
+    );
+
+    if (!result.ok) {
+        throw result.error;
+    }
+
+    res.clearCookie(REFRESH_COOKIE, clearRefreshCookieOptions);
+
+    return res.status(200).json({
+        message: "Password reset successfully. You can now sign in.",
     });
 };
 

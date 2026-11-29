@@ -23,6 +23,7 @@ const purposeText: Record<OtpPurpose, string> = {
     signup: "verify your email address",
     login: "complete your sign-in",
     email_change: "confirm your new email address",
+    password_reset: "reset your password",
 };
 
 const styles = {

@@ -28,9 +28,7 @@ import {
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage({
-  className,
-}: React.ComponentProps<"form">) {
+export default function LoginPage({ className }: React.ComponentProps<"form">) {
   const { setAuth } = useAuthStore();
   const router = useRouter();
   const [challenge, setChallenge] = useState<OtpChallengeResponse | null>(null);
@@ -58,7 +56,7 @@ export default function LoginPage({
       ? 60
       : Math.max(
           0,
-          Math.ceil((Date.parse(challenge.resendAvailableAt) - now) / 1000)
+          Math.ceil((Date.parse(challenge.resendAvailableAt) - now) / 1000),
         )
     : 0;
 
@@ -69,7 +67,9 @@ export default function LoginPage({
       setChallenge(await loginRequest(data));
       setCode("");
     } catch (err) {
-      const response = axios.isAxiosError<OtpChallengeResponse & { message?: string }>(err)
+      const response = axios.isAxiosError<
+        OtpChallengeResponse & { message?: string }
+      >(err)
         ? err.response?.data
         : undefined;
       if (response?.challengeId) {
@@ -78,7 +78,7 @@ export default function LoginPage({
       }
       setError(
         response?.message ??
-          (err instanceof Error ? err.message : "Could not start sign-in.")
+          (err instanceof Error ? err.message : "Could not start sign-in."),
       );
     } finally {
       setLoading(false);
@@ -98,10 +98,10 @@ export default function LoginPage({
     } catch (err) {
       setError(
         axios.isAxiosError<{ message?: string }>(err)
-          ? err.response?.data?.message ?? "Could not verify the code."
+          ? (err.response?.data?.message ?? "Could not verify the code.")
           : err instanceof Error
             ? err.message
-            : "Could not verify the code."
+            : "Could not verify the code.",
       );
     } finally {
       setLoading(false);
@@ -117,7 +117,9 @@ export default function LoginPage({
       setChallenge(await resendOtpRequest(challenge.challengeId));
       setCode("");
     } catch (err) {
-      const response = axios.isAxiosError<OtpChallengeResponse & { message?: string }>(err)
+      const response = axios.isAxiosError<
+        OtpChallengeResponse & { message?: string }
+      >(err)
         ? err.response?.data
         : undefined;
       if (response?.challengeId) {
@@ -126,7 +128,7 @@ export default function LoginPage({
       }
       setError(
         response?.message ??
-          (err instanceof Error ? err.message : "Could not resend the code.")
+          (err instanceof Error ? err.message : "Could not resend the code."),
       );
     } finally {
       setLoading(false);
@@ -215,7 +217,12 @@ export default function LoginPage({
           </div>
           <Field>
             <FieldLabel htmlFor="email">Email</FieldLabel>
-            <Input id="email" {...register("email")} type="email" placeholder="m@example.com" />
+            <Input
+              id="email"
+              {...register("email")}
+              type="email"
+              placeholder="m@example.com"
+            />
             {errors.email?.message && (
               <p className="text-sm text-red-500 mt-1">
                 {String(errors.email.message)}
@@ -225,14 +232,19 @@ export default function LoginPage({
           <Field>
             <div className="flex items-center">
               <FieldLabel htmlFor="password">Password</FieldLabel>
-              <a
-                href="#"
+              <Link
+                href="/forgot-password"
                 className="ml-auto text-sm underline-offset-4 hover:underline"
               >
                 Forgot your password?
-              </a>
+              </Link>
             </div>
-            <Input id="password" {...register("password")} type="password" required />
+            <Input
+              id="password"
+              {...register("password")}
+              type="password"
+              required
+            />
             {errors.password?.message && (
               <p className="text-sm text-red-500 mt-1">
                 {String(errors.password.message)}

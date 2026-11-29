@@ -35,22 +35,25 @@ export interface SignupPayload {
 }
 
 export async function loginRequest(
-  payload: LoginPayload
+  payload: LoginPayload,
 ): Promise<OtpChallengeResponse> {
   const { data } = await api.post<OtpChallengeResponse>("/auth/login", payload);
   return data;
 }
 
 export async function signupRequest(
-  payload: SignupPayload
+  payload: SignupPayload,
 ): Promise<OtpChallengeResponse> {
-  const { data } = await api.post<OtpChallengeResponse>("/auth/signup", payload);
+  const { data } = await api.post<OtpChallengeResponse>(
+    "/auth/signup",
+    payload,
+  );
   return data;
 }
 
 export async function verifyOtpRequest(
   challengeId: string,
-  code: string
+  code: string,
 ): Promise<AuthResponse> {
   const { data } = await api.post<AuthResponse>("/auth/verify-otp", {
     challengeId,
@@ -60,7 +63,7 @@ export async function verifyOtpRequest(
 }
 
 export async function resendOtpRequest(
-  challengeId: string
+  challengeId: string,
 ): Promise<OtpChallengeResponse> {
   const { data } = await api.post<OtpChallengeResponse>("/auth/resend-otp", {
     challengeId,
@@ -69,11 +72,35 @@ export async function resendOtpRequest(
 }
 
 export async function requestEmailChange(
-  email: string
+  email: string,
 ): Promise<OtpChallengeResponse> {
   const { data } = await api.post<OtpChallengeResponse>("/auth/email-change", {
     email,
   });
+  return data;
+}
+
+export async function requestPasswordReset(
+  email: string,
+): Promise<{ message: string }> {
+  const { data } = await api.post<{ message: string }>(
+    "/auth/forgot-password",
+    {
+      email,
+    },
+  );
+  return data;
+}
+
+export async function resetPassword(payload: {
+  email: string;
+  code: string;
+  password: string;
+}): Promise<{ message: string }> {
+  const { data } = await api.post<{ message: string }>(
+    "/auth/reset-password",
+    payload,
+  );
   return data;
 }
 
@@ -85,7 +112,7 @@ export async function refreshSession(): Promise<RefreshResponse> {
   const { data } = await axios.post<RefreshResponse>(
     `${API_URL}/api/v1/auth/refresh`,
     {},
-    { withCredentials: true }
+    { withCredentials: true },
   );
   return data;
 }
@@ -101,7 +128,7 @@ export async function uploadProfileImage(file: File): Promise<string> {
 
   const { data } = await api.post<{ profileImage: string }>(
     "/auth/profile-image",
-    formData
+    formData,
   );
   return data.profileImage;
 }

@@ -7,6 +7,8 @@ import {
     VerifyOtpController,
     ResendOtpController,
     RequestEmailChangeController,
+    RequestPasswordResetController,
+    ResetPasswordController,
     RefreshController,
     LogoutController,
     MeController,
@@ -56,6 +58,8 @@ router.post("/signup", authLimiter, SignupController);
 router.post("/login", authLimiter, LoginController);
 router.post("/verify-otp", authLimiter, VerifyOtpController);
 router.post("/resend-otp", authLimiter, ResendOtpController);
+router.post("/forgot-password", authLimiter, RequestPasswordResetController);
+router.post("/reset-password", authLimiter, ResetPasswordController);
 router.post(
     "/email-change",
     RequireAuth,
