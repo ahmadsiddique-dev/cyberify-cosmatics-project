@@ -5,6 +5,9 @@ import type { NextFunction, Request, Response } from "express";
 import {
     SignupController,
     LoginController,
+    VerifyOtpController,
+    ResendOtpController,
+    RequestEmailChangeController,
     RefreshController,
     LogoutController,
     MeController,
@@ -20,6 +23,13 @@ const router = Router();
 
 router.post("/signup", SignupController);
 router.post("/login", LoginController);
+router.post("/verify-otp", VerifyOtpController);
+router.post("/resend-otp", ResendOtpController);
+router.post(
+    "/email-change",
+    RequireAuth,
+    RequestEmailChangeController
+);
 router.post("/refresh", RefreshController);
 router.post("/logout", LogoutController);
 

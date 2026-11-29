@@ -43,5 +43,20 @@ export const updateProfileSchema = z.object({
         .max(100, "Full name is too long"),
 });
 
+export const otpChallengeSchema = z.object({
+    challengeId: z.uuid("Invalid verification session"),
+});
+
+export const verifyOtpSchema = otpChallengeSchema.extend({
+    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+
+export const emailChangeSchema = z.object({
+    email: z
+        .email("Please enter a valid email address")
+        .max(100, "Email is too long")
+        .transform((email) => email.toLowerCase()),
+});
+
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;

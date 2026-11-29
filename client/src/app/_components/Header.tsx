@@ -40,6 +40,7 @@ import type { FormEvent } from "react";
 
 export function Header() {
   const scrolled = useScroll(10);
+  const [imageSearchOpen, setImageSearchOpen] = useState(false);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isInitializing = useAuthStore((state) => state.isInitializing);
   const user = useAuthStore((state) => state.user);
@@ -89,12 +90,12 @@ export function Header() {
               <Search />
             </Button>
           </form>
-          <Popover>
+          <Popover open={imageSearchOpen} onOpenChange={setImageSearchOpen}>
             <PopoverTrigger render={<Button />}>
               <ScanSearch />
             </PopoverTrigger>
             <PopoverContent className="w-[min(94vw,540px)] p-0" align="end" sideOffset={8}>
-              <ImageSearch />
+              <ImageSearch active={imageSearchOpen} />
             </PopoverContent>
           </Popover>
           {isInitializing ? null : isAuthenticated ? (

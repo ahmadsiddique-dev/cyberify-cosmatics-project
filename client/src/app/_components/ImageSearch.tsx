@@ -45,7 +45,7 @@ type SearchResponse = {
   products: Product[];
 };
 
-export default function ImageSearch() {
+export default function ImageSearch({ active }: { active: boolean }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const [file, setFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
@@ -58,6 +58,9 @@ export default function ImageSearch() {
   >("idle");
   const [dragging, setDragging] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const submitFileRef = React.useRef<
+    ((selected: File) => Promise<void>) | null
+  >(null);
 
   React.useEffect(() => {
     if (!isAuthenticated) return;
@@ -150,6 +153,41 @@ export default function ImageSearch() {
     }
   }
 
+  const isWorking =
+    phase === "uploading" ||
+    phase === "analyzing" ||
+    phase === "matching";
+
+  React.useEffect(() => {
+    submitFileRef.current = submitFile;
+  });
+
+  React.useEffect(() => {
+    if (!active || !isAuthenticated || isWorking) return;
+
+    function handlePaste(event: ClipboardEvent) {
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest("input, textarea"))
+      ) {
+        return;
+      }
+
+      const imageItem = Array.from(event.clipboardData?.items ?? []).find(
+        (item) => item.kind === "file" && item.type.startsWith("image/"),
+      );
+      const pastedImage = imageItem?.getAsFile();
+      if (!pastedImage) return;
+
+      event.preventDefault();
+      void submitFileRef.current?.(pastedImage);
+    }
+
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [active, isAuthenticated, isWorking]);
+
   if (!isAuthenticated) {
     return (
       <div className="w-full p-3 sm:w-[520px]">
@@ -174,11 +212,6 @@ export default function ImageSearch() {
       </div>
     );
   }
-
-  const isWorking =
-    phase === "uploading" ||
-    phase === "analyzing" ||
-    phase === "matching";
 
   return (
     <div className="w-full p-2 sm:w-[520px]">
@@ -386,9 +419,11 @@ export default function ImageSearch() {
               <span className="flex size-14 items-center justify-center rounded-2xl border bg-background shadow-sm">
                 <ImagePlus className="size-6 text-primary" aria-hidden="true" />
               </span>
-              <span className="mt-4 font-semibold">Drop a skin photo here</span>
+              <span className="mt-4 font-semibold">
+                Drop or paste a skin photo here
+              </span>
               <span className="mt-1 text-xs text-muted-foreground">
-                or tap to browse · JPG, PNG · 10 MB max
+                or tap to browse · Ctrl+V to paste · JPG, PNG · 10 MB max
               </span>
             </button>
           )}

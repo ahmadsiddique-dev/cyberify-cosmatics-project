@@ -9,6 +9,14 @@ export interface AuthResponse {
   accessToken: string;
 }
 
+export interface OtpChallengeResponse {
+  message: string;
+  challengeId: string;
+  email: string;
+  expiresAt: string;
+  resendAvailableAt: string;
+}
+
 export interface RefreshResponse {
   accessToken: string;
   user: User;
@@ -28,15 +36,44 @@ export interface SignupPayload {
 
 export async function loginRequest(
   payload: LoginPayload
-): Promise<AuthResponse> {
-  const { data } = await api.post<AuthResponse>("/auth/login", payload);
+): Promise<OtpChallengeResponse> {
+  const { data } = await api.post<OtpChallengeResponse>("/auth/login", payload);
   return data;
 }
 
 export async function signupRequest(
   payload: SignupPayload
+): Promise<OtpChallengeResponse> {
+  const { data } = await api.post<OtpChallengeResponse>("/auth/signup", payload);
+  return data;
+}
+
+export async function verifyOtpRequest(
+  challengeId: string,
+  code: string
 ): Promise<AuthResponse> {
-  const { data } = await api.post<AuthResponse>("/auth/signup", payload);
+  const { data } = await api.post<AuthResponse>("/auth/verify-otp", {
+    challengeId,
+    code,
+  });
+  return data;
+}
+
+export async function resendOtpRequest(
+  challengeId: string
+): Promise<OtpChallengeResponse> {
+  const { data } = await api.post<OtpChallengeResponse>("/auth/resend-otp", {
+    challengeId,
+  });
+  return data;
+}
+
+export async function requestEmailChange(
+  email: string
+): Promise<OtpChallengeResponse> {
+  const { data } = await api.post<OtpChallengeResponse>("/auth/email-change", {
+    email,
+  });
   return data;
 }
 

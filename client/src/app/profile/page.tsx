@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
+import {
+  requestEmailChange,
+  resendOtpRequest,
+  verifyOtpRequest,
+  type OtpChallengeResponse,
+} from "@/lib/authApi";
 import { useAuthStore, type User } from "@/store/useAuthStore";
 
 export default function ProfilePage() {
@@ -19,10 +25,35 @@ export default function ProfilePage() {
   const [form, setForm] = useState({ fullName: "", userName: "" });
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailChallenge, setEmailChallenge] =
+    useState<OtpChallengeResponse | null>(null);
+  const [emailCode, setEmailCode] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailSuccess, setEmailSuccess] = useState(false);
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
   const [usernameAvailability, setUsernameAvailability] = useState<{
     username: string;
     status: "available" | "unavailable" | "error";
   } | null>(null);
+
+  useEffect(() => {
+    if (!emailChallenge) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [emailChallenge]);
+
+  const emailResendSeconds = emailChallenge
+    ? now === null
+      ? 60
+      : Math.max(
+          0,
+          Math.ceil(
+            (Date.parse(emailChallenge.resendAvailableAt) - now) / 1000
+          )
+        )
+    : 0;
 
   useEffect(() => {
     const userName = form.userName.trim();
@@ -111,6 +142,99 @@ export default function ProfilePage() {
       );
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function startEmailChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (emailLoading) return;
+
+    setEmailError(null);
+    setEmailSuccess(false);
+    setEmailLoading(true);
+    try {
+      setEmailChallenge(await requestEmailChange(newEmail));
+      setEmailCode("");
+    } catch (requestError) {
+      const response = axios.isAxiosError<OtpChallengeResponse & { message?: string }>(
+        requestError
+      )
+        ? requestError.response?.data
+        : undefined;
+      if (response?.challengeId) {
+        setEmailChallenge(response);
+        setEmailCode("");
+      }
+      setEmailError(
+        response?.message ??
+          (requestError instanceof Error
+            ? requestError.message
+            : "Could not start email verification.")
+      );
+    } finally {
+      setEmailLoading(false);
+    }
+  }
+
+  async function verifyEmailChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!emailChallenge || emailLoading) return;
+
+    setEmailError(null);
+    setEmailLoading(true);
+    try {
+      const result = await verifyOtpRequest(emailChallenge.challengeId, emailCode);
+      setAuth(result.user, result.accessToken);
+      setEmailChallenge(null);
+      setEmailCode("");
+      setNewEmail("");
+      setEmailSuccess(true);
+    } catch (verifyError) {
+      setEmailError(
+        axios.isAxiosError<{ message?: string }>(verifyError)
+          ? verifyError.response?.data?.message ??
+              "Could not verify the code."
+          : verifyError instanceof Error
+            ? verifyError.message
+            : "Could not verify the code."
+      );
+    } finally {
+      setEmailLoading(false);
+    }
+  }
+
+  async function resendEmailChangeCode() {
+    if (
+      !emailChallenge ||
+      emailResendSeconds > 0 ||
+      emailLoading
+    ) {
+      return;
+    }
+
+    setEmailError(null);
+    setEmailLoading(true);
+    try {
+      setEmailChallenge(await resendOtpRequest(emailChallenge.challengeId));
+      setEmailCode("");
+    } catch (resendError) {
+      const response = axios.isAxiosError<OtpChallengeResponse & { message?: string }>(
+        resendError
+      )
+        ? resendError.response?.data
+        : undefined;
+      if (response?.challengeId) {
+        setEmailChallenge(response);
+        setEmailCode("");
+      }
+      setEmailError(
+        response?.message ??
+          (resendError instanceof Error
+            ? resendError.message
+            : "Could not resend the code.")
+      );
+    } finally {
+      setEmailLoading(false);
     }
   }
 
@@ -260,6 +384,105 @@ export default function ProfilePage() {
         <dt className="text-sm text-muted-foreground">Email address</dt>
         <dd className="mt-1 font-medium">{user?.email ?? "—"}</dd>
       </dl>
+      <div className="mt-5 border-t pt-5">
+        <h3 className="font-medium">Change email address</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          We&apos;ll send a verification code to the new address. Your email
+          changes after you verify it.
+        </p>
+        {emailChallenge ? (
+          <form
+            className="mt-4 grid gap-3 sm:max-w-md"
+            onSubmit={(event) => void verifyEmailChange(event)}
+          >
+            <p className="text-sm">
+              Enter the 6-digit code sent to{" "}
+              <span className="font-medium">{emailChallenge.email}</span>.
+            </p>
+            <Input
+              aria-label="Email verification code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+              value={emailCode}
+              disabled={emailLoading}
+              onChange={(event) =>
+                setEmailCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+            />
+            {emailError && (
+              <p className="text-sm text-destructive" role="alert">
+                {emailError}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                disabled={emailLoading || emailCode.length !== 6}
+              >
+                {emailLoading ? "Verifying…" : "Verify new email"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={emailLoading || emailResendSeconds > 0}
+                onClick={() => void resendEmailChangeCode()}
+              >
+                {emailResendSeconds > 0
+                  ? `Resend code in ${emailResendSeconds}s`
+                  : "Resend code"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={emailLoading}
+                onClick={() => {
+                  setEmailChallenge(null);
+                  setEmailCode("");
+                  setEmailError(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <form
+            className="mt-4 flex flex-wrap items-end gap-3 sm:max-w-xl"
+            onSubmit={(event) => void startEmailChange(event)}
+          >
+            <div className="min-w-0 flex-1 space-y-2">
+              <Label htmlFor="profile-new-email">New email</Label>
+              <Input
+                id="profile-new-email"
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={100}
+                value={newEmail}
+                disabled={emailLoading}
+                onChange={(event) => setNewEmail(event.target.value)}
+              />
+            </div>
+            <Button type="submit" disabled={emailLoading || !newEmail.trim()}>
+              {emailLoading ? "Sending…" : "Send verification code"}
+            </Button>
+            {emailError && (
+              <p className="w-full text-sm text-destructive" role="alert">
+                {emailError}
+              </p>
+            )}
+          </form>
+        )}
+        {emailSuccess && (
+          <p className="mt-3 text-sm text-green-700 dark:text-green-400" role="status">
+            Email address updated.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

@@ -92,7 +92,7 @@ export function MobileNav() {
 								<ScanSearch className="size-4" aria-hidden="true" />
 								Image search
 							</div>
-							<ImageSearch />
+							<ImageSearch active={open} />
 						</div>
 						<div className="flex w-full flex-col gap-y-2">
 							<span className="text-sm">Product</span>

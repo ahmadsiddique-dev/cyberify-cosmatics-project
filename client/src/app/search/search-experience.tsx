@@ -60,6 +60,10 @@ export default function SearchExperience() {
     parameterString: string;
     message: string;
   } | null>(null);
+  const [unavailableImages, setUnavailableImages] = useState<{
+    parameterString: string;
+    productIds: number[];
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +101,30 @@ export default function SearchExperience() {
       ? errorState.message
       : null;
   const loading = results === null && error === null;
+  const unavailableProductIds =
+    unavailableImages?.parameterString === parameterString
+      ? unavailableImages.productIds
+      : [];
+  const productsWithImages =
+    results?.products.filter(
+      (product): product is Product & { featureImage: string } =>
+        Boolean(product.featureImage) &&
+        !unavailableProductIds.includes(product.id),
+    ) ?? [];
+
+  function hideUnavailableProduct(productId: number) {
+    setUnavailableImages((current) => ({
+      parameterString,
+      productIds: [
+        ...new Set([
+          ...(current?.parameterString === parameterString
+            ? current.productIds
+            : []),
+          productId,
+        ]),
+      ],
+    }));
+  }
 
   const updateUrl = useCallback(
     (params: URLSearchParams) => {
@@ -291,57 +319,24 @@ export default function SearchExperience() {
             </div>
           ) : results?.products.length ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {results.products.map((product) => (
-                  <article
-                    key={product.id}
-                    className="group overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30"
-                  >
-                    <div className="relative aspect-square overflow-hidden bg-muted">
-                      {product.featureImage ? (
-                        <Image
-                          src={product.featureImage}
-                          alt={product.title}
-                          fill
-                          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                          className="object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                          No image available
-                        </div>
-                      )}
-                    </div>
-                    <div className="space-y-2 p-4">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        {product.brand}
-                      </p>
-                      <h2 className="line-clamp-2 min-h-10 font-medium">
-                        {product.title}
-                      </h2>
-                      <p className="font-semibold">
-                        {product.currency}{" "}
-                        {Number(product.price).toLocaleString("en-US", {
-                          maximumFractionDigits: 2,
-                        })}
-                      </p>
-                      {!!product.tags?.length && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {product.tags.slice(0, 2).map((productTag) => (
-                            <Badge
-                              key={productTag}
-                              variant="outline"
-                              className="max-w-full truncate"
-                            >
-                              {productTag}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
+              {productsWithImages.length ? (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {productsWithImages.map((product) => (
+                    <SearchProductCard
+                      key={`${parameterString}:${product.id}`}
+                      product={product}
+                      onImageUnavailable={hideUnavailableProduct}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed p-10 text-center">
+                  <h2 className="font-medium">No products with available images</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Try another search or come back later.
+                  </p>
+                </div>
+              )}
 
               {results.total > results.pageSize && (
                 <div className="mt-8 flex items-center justify-center gap-3">
@@ -380,4 +375,78 @@ export default function SearchExperience() {
       </div>
     </section>
   );
+}
+
+function SearchProductCard({
+  product,
+  onImageUnavailable,
+}: {
+  product: Product & { featureImage: string };
+  onImageUnavailable: (productId: number) => void;
+}) {
+  const [imageSource, setImageSource] = useState(product.featureImage);
+  const [retryCount, setRetryCount] = useState(0);
+
+  function handleImageError() {
+    if (retryCount === 0) {
+      setRetryCount(1);
+      setImageSource(getRetryImageSource(product.featureImage));
+      return;
+    }
+
+    onImageUnavailable(product.id);
+  }
+
+  return (
+    <article className="group overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30">
+      <div className="relative aspect-square overflow-hidden bg-muted">
+        <Image
+          key={`${imageSource}:${retryCount}`}
+          src={imageSource}
+          alt={product.title}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-105"
+          onError={handleImageError}
+        />
+      </div>
+      <div className="space-y-2 p-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {product.brand}
+        </p>
+        <h2 className="line-clamp-2 min-h-10 font-medium">{product.title}</h2>
+        <p className="font-semibold">
+          {product.currency}{" "}
+          {Number(product.price).toLocaleString("en-US", {
+            maximumFractionDigits: 2,
+          })}
+        </p>
+        {!!product.tags?.length && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {product.tags.slice(0, 2).map((productTag) => (
+              <Badge
+                key={productTag}
+                variant="outline"
+                className="max-w-full truncate"
+              >
+                {productTag}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function getRetryImageSource(source: string) {
+  const hashIndex = source.indexOf("#");
+  const url = hashIndex === -1 ? source : source.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : source.slice(hashIndex);
+
+  if (/[?&](?:x-amz-[^=]+|signature|token|expires)=/i.test(url)) {
+    return source;
+  }
+
+  return `${url}${url.includes("?") ? "&" : "?"}_retry=${Date.now()}${hash}`;
 }
