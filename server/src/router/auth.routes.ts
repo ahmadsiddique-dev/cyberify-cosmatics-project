@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import multer from "multer";
 import type { NextFunction, Request, Response } from "express";
 
@@ -21,13 +22,24 @@ import { MAX_FILE_SIZE, upload } from "../lib/uploader.ts";
 
 const router = Router();
 
-router.post("/signup", SignupController);
-router.post("/login", LoginController);
-router.post("/verify-otp", VerifyOtpController);
-router.post("/resend-otp", ResendOtpController);
+// IP-based guard for the endpoints that can send email or guess codes.
+// The OTP logic already rate-limits per user; this stops broad abuse.
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { message: "Too many attempts. Please try again later." },
+});
+
+router.post("/signup", authLimiter, SignupController);
+router.post("/login", authLimiter, LoginController);
+router.post("/verify-otp", authLimiter, VerifyOtpController);
+router.post("/resend-otp", authLimiter, ResendOtpController);
 router.post(
     "/email-change",
     RequireAuth,
+    authLimiter,
     RequestEmailChangeController
 );
 router.post("/refresh", RefreshController);

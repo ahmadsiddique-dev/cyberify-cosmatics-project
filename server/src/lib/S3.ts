@@ -4,9 +4,17 @@ import {
     S3Client,
 } from "@aws-sdk/client-s3";
 
-const BUCKET = process.env.R2_BUCKET ?? "ahmadsiddique";
-
 let cachedClient: S3Client | null = null;
+
+function getBucket(): string {
+    const bucket = process.env.R2_BUCKET?.trim();
+
+    if (!bucket) {
+        throw new Error("R2_BUCKET is not configured");
+    }
+
+    return bucket;
+}
 
 function getClient(): S3Client {
     if (cachedClient) {
@@ -72,7 +80,7 @@ export function getPublicUrl(key: string, requestBaseUrl?: string): string {
         throw new Error("R2 storage is not configured");
     }
 
-    return `${endpoint}/${BUCKET}/${key}`;
+    return `${endpoint}/${getBucket()}/${key}`;
 }
 
 export type UploadedImage = {
@@ -88,7 +96,7 @@ export async function uploadImageToR2(
 ): Promise<UploadedImage> {
     await getClient().send(
         new PutObjectCommand({
-            Bucket: BUCKET,
+            Bucket: getBucket(),
             Key: key,
             Body: body,
             ContentType: contentType,
@@ -104,7 +112,7 @@ export async function uploadImageToR2(
 export async function getImageFromR2(key: string) {
     const response = await getClient().send(
         new GetObjectCommand({
-            Bucket: BUCKET,
+            Bucket: getBucket(),
             Key: key,
         })
     );

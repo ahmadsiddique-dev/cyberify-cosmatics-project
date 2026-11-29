@@ -18,17 +18,19 @@ function matches(pathname: string, paths: string[]) {
  * This is the first line of defense and only checks whether the httpOnly
  * refresh cookie exists — it cannot verify the JWT because that lives on the
  * API server. The API + `RequireAuth` component still verify the real session.
+ *
+ * Important: when the frontend and API are on different sites (e.g. Vercel +
+ * Render/EC2), the refresh cookie belongs to the API domain and is not visible
+ * here. In that case we let the client-side <RequireAuth> guard redirect.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = Boolean(request.cookies.get(REFRESH_COOKIE)?.value);
 
   if (matches(pathname, PROTECTED_PATHS) && !hasSession) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    // Cross-site deployment: the cookie is on the API domain, so we cannot
+    // reliably detect a session here. Let <RequireAuth> handle it.
+    return NextResponse.next();
   }
 
   if (matches(pathname, AUTH_PATHS) && hasSession) {

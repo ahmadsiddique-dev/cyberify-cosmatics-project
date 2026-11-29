@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/useAuthStore";
+import { getPostAuthPath } from "@/lib/utils";
 import {
   Field,
   FieldDescription,
@@ -102,7 +103,7 @@ export default function SignupPage() {
     try {
       const result = await verifyOtpRequest(challenge.challengeId, code);
       setAuth(result.user, result.accessToken);
-      router.replace("/");
+      router.replace(getPostAuthPath());
     } catch (err) {
       setOtpError(
         axios.isAxiosError<{ message?: string }>(err)

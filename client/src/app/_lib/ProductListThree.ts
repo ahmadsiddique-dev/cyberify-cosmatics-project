@@ -11,6 +11,5 @@ export async function FetchProductsListThree() {
     AND id > 295
     `,
   );
-  console.log(result.rows);
   return result.rows
 }

@@ -42,19 +42,38 @@ import {
 } from "../lib/hashPassword.ts";
 
 const REFRESH_COOKIE = "refreshToken";
+const isProduction = process.env.NODE_ENV === "production";
+
+type SameSite = "lax" | "strict" | "none";
+
+function getSameSite(): SameSite {
+    const value = process.env.COOKIE_SAMESITE?.toLowerCase();
+
+    if (value === "lax" || value === "strict" || value === "none") {
+        return value;
+    }
+
+    // Cross-site deployments (Vercel frontend + Render/EC2 API) need
+    // SameSite=None. Same-site deployments can keep the safer Lax default.
+    return isProduction ? "none" : "lax";
+}
+
+const cookieDomain = process.env.COOKIE_DOMAIN || undefined;
 
 const refreshCookieOptions = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
+    secure: isProduction,
+    sameSite: getSameSite(),
+    domain: cookieDomain,
     path: "/",
     maxAge: 1000 * 60 * 60 * 24 * 7,
 };
 
 const clearRefreshCookieOptions = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
+    secure: isProduction,
+    sameSite: getSameSite(),
+    domain: cookieDomain,
     path: "/",
 };
 

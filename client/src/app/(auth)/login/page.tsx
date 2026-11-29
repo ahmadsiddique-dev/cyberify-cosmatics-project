@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/useAuthStore";
+import { getPostAuthPath } from "@/lib/utils";
 import {
   Field,
   FieldDescription,
@@ -93,7 +94,7 @@ export default function LoginPage({
     try {
       const result = await verifyOtpRequest(challenge.challengeId, code);
       setAuth(result.user, result.accessToken);
-      router.replace("/");
+      router.replace(getPostAuthPath());
     } catch (err) {
       setError(
         axios.isAxiosError<{ message?: string }>(err)

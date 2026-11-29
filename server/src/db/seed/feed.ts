@@ -1,44 +1,33 @@
-import { db } from "../index.ts";
-import fs from "fs/promises";
-import { parse } from "csv-parse";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
+import "dotenv/config";
+
 import data from "./data.json" with { type: "json" };
+
+import { db, pool } from "../../lib/db.ts";
 import ProductTable from "../../schemas/product.schema.ts";
-import { and, eq, gt, lt, or } from "drizzle-orm";
-import { embedText } from "../../lib/ai.ts";
 
-async function GenerateSomeEmbeddings(range: number) {
-    let result;
+type SeedProduct = {
+    externalId: string;
+    title: string;
+    description: string;
+    slug: string;
+    type: string;
+    brand: string;
+    currency: string;
+    available: boolean;
+    collection: string | null;
+    price: string;
+    images: string[] | null;
+    featureImage: string | null;
+    tags: string[] | null;
+};
 
-    for (let i = 1; i <= range; i++) {
-        result = await db
-            .select({
-                id: ProductTable.id,
-                description: ProductTable.description,
-            })
-            .from(ProductTable)
-            .where(eq(ProductTable.id, i));
+type RawSeedProduct = Omit<SeedProduct, "available"> & {
+    available: string;
+};
 
-        result.map(async (r) => {
-            let text = r.description;
-            const embeddings = await embedText(text);
+const BATCH_SIZE = 100;
 
-            await db
-                .update(ProductTable)
-                .set({ embedding: embeddings })
-                .where(eq(ProductTable.id, i));
-        });
-    }
-}
-
-GenerateSomeEmbeddings(30);
-// console.log(await fs.writeFile("./response.json", JSON.stringify(results)));
-
-let records: any = [];
-let i = 0;
-
-const rows = data.map((product: any) => ({
+const rows: SeedProduct[] = (data as RawSeedProduct[]).map((product) => ({
     externalId: product.externalId,
     title: product.title,
     description: product.description,
@@ -54,74 +43,30 @@ const rows = data.map((product: any) => ({
     tags: product.tags,
 }));
 
-async function InsertData() {
-    try {
-        await db.insert(ProductTable).values(rows);
+async function main() {
+    let inserted = 0;
 
-        console.log("Done 👍");
-    } catch (error: any) {
-        console.error("❌ Insert failed");
-        console.error("Message:", error.message);
-        console.error("Cause:", error.cause);
-        console.error("Full error:", error);
+    for (let index = 0; index < rows.length; index += BATCH_SIZE) {
+        const batch = rows.slice(index, index + BATCH_SIZE);
+
+        const result = await db
+            .insert(ProductTable)
+            .values(batch)
+            .onConflictDoNothing({ target: ProductTable.externalId })
+            .returning({ id: ProductTable.id });
+
+        inserted += result.length;
+        console.log(`Inserted ${inserted}/${rows.length} products`);
     }
+
+    console.log("Product seeding complete.");
 }
 
-// InsertData();
-
-// const data = fs.readFileSync(`${dirname(fileURLToPath(import.meta.url))}/data.csv`)
-
-// function pipesToArray(str: string): string[] {
-//     return str.split(" | ");
-// }
-
-// fs.createReadStream(`${dirname(fileURLToPath(import.meta.url))}/data.csv`)
-//     .pipe(
-//         parse({
-//             columns: true,
-//             skip_empty_lines: true,
-//         })
-//     )
-//     .on("data", (row) => {
-//         let data = {
-//             externalId: row["﻿product_id"],
-//             title: row.title,
-//             description: row.description,
-//             slug: row.handle,
-//             type: row.collection,
-//             brand: row.vendor,
-//             currency: row.currency,
-//             available: row.available,
-//             collection: row.collection,
-//             price: row.price,
-//             images: pipesToArray(row.all_image_urls),
-//             featureImage: row.image_url,
-//             tags: pipesToArray(row.tags),
-//         };
-//         if (
-//             !row["﻿product_id"] ||
-//             !row.title ||
-//             !row.description ||
-//             !row.handle ||
-//             !row.collection ||
-//             !row.vendor ||
-//             !row.currency ||
-//             !row.available ||
-//             !row.collection ||
-//             !row.price ||
-//             !pipesToArray(row.all_image_urls) ||
-//             !row.image_url ||
-//             !pipesToArray(row.tags)
-//         ) {
-//             console.log(row["﻿product_id"]);
-//         } else {
-//             i++;
-//             records.push(data);
-//         }
-//     })
-//     .on("end", () => {
-//         fs.writeFileSync("./data.json", JSON.stringify(records));
-//         console.log("The Count is: ", i);
-//     });
-
-// So products found with this code are 719
+main()
+    .catch((error) => {
+        console.error("Product seeding failed:", error);
+        process.exitCode = 1;
+    })
+    .finally(async () => {
+        await pool.end();
+    });

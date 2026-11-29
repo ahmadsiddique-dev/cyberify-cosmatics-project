@@ -3,8 +3,19 @@ import type { InternalAxiosRequestConfig } from "axios";
 
 import { useAuthStore } from "@/store/useAuthStore";
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+/**
+ * Base URL the browser uses for API calls.
+ *
+ * - Direct cross-site: https://your-api.onrender.com
+ * - Same-origin proxy: https://your-app.vercel.app (or "" for relative URLs)
+ * - Local development: http://localhost:4000
+ */
+export const API_URL = (
+  configuredApiUrl ??
+  (process.env.NODE_ENV === "production" ? "" : "http://localhost:4000")
+).replace(/\/+$/, "");
 
 /**
  * Shared axios instance for every authenticated request.
