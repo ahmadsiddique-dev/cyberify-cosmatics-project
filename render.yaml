@@ -1,0 +1,91 @@
+# Render Blueprint for the Express API in ./server
+#
+# Usage:
+#   1. Push this file to GitHub.
+#   2. Render Dashboard -> New -> Blueprint -> pick this repo.
+#   3. Fill the `sync: false` values (secrets) when prompted.
+#
+# If you keep an existing Web Service instead, copy these values into it:
+#   Root Directory : server
+#   Build Command  : npm ci && npm run build
+#   Start Command  : npm start
+#   Health Check   : /health
+#
+# IMPORTANT: Render does NOT run `npm install` separately. Whatever you put in
+# Build Command is the only install step, so it must include `npm ci`/`npm install`.
+# That was the cause of the "This is not the tsc command you are looking for" error.
+
+services:
+  - type: web
+    name: cyberify-cosmatics-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      # Frontend origin(s) allowed by CORS.
+      - key: CLIENT_ORIGIN
+        value: https://cyberify-cosmatics-project.vercel.app
+      - key: CLIENT_ORIGIN_REGEX
+        value: ^https://cyberify-cosmatics-project-[a-z0-9-]+\.vercel\.app$
+
+      # Render sits behind one proxy.
+      - key: TRUST_PROXY
+        value: "1"
+
+      # Database (paste the Render Postgres *external* or *internal* URL).
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DB_POOL_MAX
+        value: "10"
+
+      # Cross-site cookies (Vercel frontend + Render API).
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: COOKIE_DOMAIN
+        value: ""
+
+      # Auth secrets - Render generates strong values on first deploy.
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      - key: OTP_HASH_SECRET
+        generateValue: true
+
+      # AI gateway (vision + embeddings).
+      - key: AI_GATEWAY_API_KEY
+        sync: false
+      - key: VISION_MODEL
+        value: openai/gpt-4.1-nano
+      - key: EMBEDDING_MODEL
+        value: cohere/embed-v5.0-fast
+      - key: EMBEDDING_CONCURRENCY
+        value: "8"
+
+      # Cloudflare R2.
+      - key: CF_ENDPOINT
+        sync: false
+      - key: ACCESS_KEY_ID
+        sync: false
+      - key: SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false
+
+      # Resend email.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false

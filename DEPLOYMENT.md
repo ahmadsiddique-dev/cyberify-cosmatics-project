@@ -123,7 +123,11 @@ Notes:
 
 1. Create a **Web Service** from this repo.
 2. Root directory: `server`
-3. Build command: `npm install`
+3. Build command: `npm ci && npm run build` (or just `npm ci`)
+   - **Render does not run `npm install` on its own.** The Build Command is the
+     only install step. If you set it to just `npm run build`, dependencies are
+     never installed and you get
+     `This is not the tsc command you are looking for`.
 4. Start command: `npm start`
 5. Health check path: `/health`
 6. Add every variable from `server/.env.example` in the Render dashboard.
@@ -207,6 +211,7 @@ Also set:
 | `blocked by CORS policy` | `CLIENT_ORIGIN` is wrong | Set it to the exact frontend origin, no trailing slash |
 | Login works, reload logs out | Cookie not sent | Use HTTPS; set `COOKIE_SAMESITE=none` (direct) or use proxy mode |
 | `/profile` redirects to `/login` while logged in | Proxy cannot see API cookie | Use proxy mode, or rely on `RequireAuth` (already handled) |
+| `This is not the tsc command you are looking for` | Render build command skipped install | Set Build Command to `npm ci && npm run build` |
 | `Missing required environment variables` | API booted without env | Add the missing vars from `server/.env.example` |
 | `NEXT_PUBLIC_API_URL` build error | Vercel env missing | Set it in Vercel project settings |
 | Images 404 | R2 bucket/public URL wrong | Set `R2_BUCKET` and optionally `R2_PUBLIC_BASE_URL` |
